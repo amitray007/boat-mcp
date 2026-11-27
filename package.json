@@ -1,0 +1,61 @@
+{
+  "name": "boat-mcp",
+  "version": "0.0.0",
+  "description": "MCP server for boat.dev: every boat API operation as a tool, over stdio or Streamable HTTP with OAuth.",
+  "keywords": [
+    "boat",
+    "cloud-vm",
+    "mcp",
+    "model-context-protocol",
+    "sandbox"
+  ],
+  "homepage": "https://github.com/amitray007/boat-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/amitray007/boat-mcp/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amitray007/boat-mcp.git"
+  },
+  "bin": {
+    "boat-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/cli.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "ultracite check",
+    "format": "ultracite fix",
+    "test": "vitest run",
+    "knip": "knip",
+    "check": "pnpm lint && pnpm typecheck && pnpm knip && pnpm test",
+    "fix": "ultracite fix",
+    "sync-openapi": "node scripts/sync-openapi.ts",
+    "smoke": "node scripts/smoke.ts",
+    "e2e": "node --env-file=.env scripts/e2e.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@apidevtools/json-schema-ref-parser": "^16.1.1",
+    "@types/node": "^24.19.4",
+    "knip": "^6.48.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "typescript": "^7.0.2",
+    "ultracite": "8.3.1",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.14.0"
+}
