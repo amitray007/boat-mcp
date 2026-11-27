@@ -40,8 +40,7 @@
     "e2e": "node --env-file=.env scripts/e2e.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.4.0",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/server": "^2.4.0"
   },
   "devDependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.1.1",

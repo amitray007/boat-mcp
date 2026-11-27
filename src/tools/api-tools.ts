@@ -1,5 +1,5 @@
-import type { McpServer } from "@modelcontextprotocol/server";
-import * as z from "zod/v4";
+import { fromJsonSchema } from "@modelcontextprotocol/server";
+import type { JsonSchemaType, McpServer } from "@modelcontextprotocol/server";
 
 import type { BoatApi } from "../boat-api.ts";
 import { operations } from "../generated/operations.ts";
@@ -7,8 +7,6 @@ import type { Operation } from "../operation.ts";
 import { CATALOG } from "./catalog.ts";
 import type { Toolset } from "./catalog.ts";
 import { toToolResult } from "./result.ts";
-
-type JsonSchemaInput = Parameters<typeof z.fromJSONSchema>[0];
 
 export interface ApiTool {
   name: string;
@@ -39,19 +37,15 @@ export function registerApiTools(
       {
         title: operation.summary,
         description: describe(operation),
-        inputSchema: toZod(operation),
+        inputSchema: fromJsonSchema<Record<string, unknown>>(
+          operation.inputSchema as JsonSchemaType
+        ),
         annotations: annotate(operation),
       },
       async (input: Record<string, unknown>) =>
         toToolResult(await api.call(operation, input))
     );
   }
-}
-
-function toZod(operation: Operation): z.ZodObject {
-  return z.fromJSONSchema(
-    operation.inputSchema as JsonSchemaInput
-  ) as z.ZodObject;
 }
 
 function describe(operation: Operation): string {
