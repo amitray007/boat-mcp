@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { getQuickJS } from "quickjs-emscripten";
 import type {
   QuickJSContext,
@@ -36,7 +38,12 @@ const PRELUDE = `
 const console = { log: (...parts) => __log(parts.map((part) => typeof part === "string" ? part : JSON.stringify(part)).join(" ")) };
 console.error = console.log;
 const tools = new Proxy({}, { get: (_, name) => async (args = {}) => JSON.parse(await __call(String(name), JSON.stringify(args))) });
+const sleep = (ms) => __sleep(Number(ms) || 0);
+const setTimeout = (fn, ms) => { sleep(ms).then(fn); };
 `;
+
+/** Longest single sleep() a script may ask for. Waiting costs no CPU budget. */
+const MAX_SLEEP_MS = 60_000;
 
 interface Session {
   runtime: QuickJSRuntime;
@@ -170,6 +177,15 @@ function installHostFunctions(session: Session, call: HostCall): void {
             JSON.parse(vm.getString(argsHandle)) as unknown
           );
     settleFromHost(session, deferred, answer).catch(neverRejects);
+    return deferred.handle;
+  });
+  defineFunction(vm, "__sleep", (msHandle) => {
+    const deferred = vm.newPromise();
+    session.handles.push(deferred);
+    const ms = Math.min(Math.max(vm.getNumber(msHandle), 0), MAX_SLEEP_MS);
+    // Unreferenced, so a pending sleep never keeps the process alive.
+    const waited = delay(ms, null, { ref: false });
+    settleFromHost(session, deferred, waited).catch(neverRejects);
     return deferred.handle;
   });
   inVm(session, () => vm.unwrapResult(vm.evalCode(PRELUDE))).dispose();

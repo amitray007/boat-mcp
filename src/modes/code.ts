@@ -25,7 +25,7 @@ const MAX_IMAGES = 10;
 
 const EXECUTE_DESCRIPTION = `Run JavaScript that calls boat tools, to do several steps in one go. Find tools and their input schemas with search_tools first.
 
-The code is the body of an async function. Call a tool with \`await tools.<name>(args)\`; it returns the tool's JSON result and throws if the tool fails. Use console.log for notes and \`return\` a final value. Images from tools come back as { image: n } and are attached to the result. Limits: ${LIMITS.timeoutMs / 1000} seconds, ${LIMITS.cpuMs / 1000} seconds of script CPU time, ${LIMITS.maxCalls} tool calls, ${MAX_IMAGES} images, no network or file access except through tools.
+The code is the body of an async function. Call a tool with \`await tools.<name>(args)\`; it returns the tool's JSON result and throws if the tool fails. Use console.log for notes, \`await sleep(ms)\` to wait (up to 60 seconds at a time), and \`return\` a final value. Images from tools come back as { image: n } and are attached to the result. Limits: ${LIMITS.timeoutMs / 1000} seconds, ${LIMITS.cpuMs / 1000} seconds of script CPU time, ${LIMITS.maxCalls} tool calls, ${MAX_IMAGES} images, no network or file access except through tools.
 
 Example:
 const { sandbox } = await tools.create_sandbox({ type: "small" });

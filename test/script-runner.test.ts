@@ -84,6 +84,15 @@ describe(runScript, () => {
     expect(outcome.error).toBe("The script ran out of time.");
   });
 
+  it("waits with sleep without using the CPU budget", async () => {
+    const outcome = await runScript(
+      "const start = Date.now(); await sleep(300); return Date.now() - start >= 250;",
+      () => Promise.resolve(null),
+      { ...LIMITS, cpuMs: 100 }
+    );
+    expect(outcome.value).toBeTruthy();
+  });
+
   it("caps the logs it keeps", async () => {
     const outcome = await runScript(
       'for (let i = 0; i < 8; i++) console.log("x".repeat(3000));',

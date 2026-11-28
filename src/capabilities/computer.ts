@@ -25,7 +25,8 @@ const CUSTOM_FORMATS = new Set(["uint32", "uint64", "double"]);
  * they always refuse. read_web_page and the desktop tools cover the browser instead.
  */
 const OFFERED: Readonly<Record<string, string>> = {
-  get_desktop_state: "Take a screenshot of the whole screen.",
+  get_desktop_state:
+    "Take a screenshot of the whole screen. To read a web page's text, read_web_page is cheaper.",
   get_screen_size: "",
   get_cursor_position: "",
   get_accessibility_tree: "",
@@ -34,7 +35,8 @@ const OFFERED: Readonly<Record<string, string>> = {
   get_window_state: "Read one window: screenshot plus its clickable elements.",
   verify_state: "",
   zoom: "Take a close-up screenshot of part of a window.",
-  launch_app: "Open an app, such as Chrome or a terminal.",
+  launch_app:
+    "Open an app, such as Chrome or a terminal, or a URL with urls: [...]. To read the page, use read_web_page.",
   kill_app: "",
   bring_to_front: "",
   set_window_frame: "",
