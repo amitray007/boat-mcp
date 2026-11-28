@@ -1,6 +1,6 @@
 # boat-mcp
 
-MCP server for [boat.dev](https://boat.dev). Your AI client can create sandboxes, run commands, edit files, open desktops, and manage snapshots, using every boat API operation as a tool.
+MCP server for [boat.dev](https://boat.dev). Your AI client gets a full cloud computer: it can create sandboxes, run commands, edit files, read web pages, drive the desktop, prompt coding agents, and manage snapshots. Every boat API operation is a tool.
 
 - **Local (stdio)** for Claude Code, Codex, Cursor, and Claude Desktop, with a boat API key.
 - **Hosted (HTTP)** for Claude, ChatGPT, and Grok connectors. Users sign in with boat; the server stores no tokens.
@@ -43,25 +43,43 @@ Cursor, Claude Desktop, and other JSON configs:
 }
 ```
 
+## Modes
+
+Set `BOAT_MCP_MODE`, or add `?mode=` to the hosted URL.
+
+| Mode | Tools the client sees | Best for |
+| --- | --- | --- |
+| `code` (default) | `search_tools` and `execute_code` | Most clients: reaches all 155 tools and does several steps in one call; scripts run in a QuickJS sandbox |
+| `search` | `search_tools` and `call_tool` | Clients that should call one tool at a time |
+| `tools` | The selected toolsets, one tool each | Clients with room for many tools |
+
 ## Toolsets
 
-The six default toolsets load 70 tools. Set `BOAT_MCP_TOOLSETS` to a comma list, or `all` for all 119.
+Every toolset is on by default. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a comma list to offer fewer. In `tools` mode that also saves tokens, and some clients cap how many tools they accept.
 
-| Toolset        | Tools | Default |
-| -------------- | ----: | :-----: |
-| `sandboxes`    |    17 |   yes   |
-| `commands`     |     7 |   yes   |
-| `files`        |    13 |   yes   |
-| `agents`       |     6 |   yes   |
-| `snapshots`    |    14 |   yes   |
-| `account`      |    13 |   yes   |
-| `environments` |    11 |         |
-| `network`      |     2 |         |
-| `credentials`  |    17 |         |
-| `ci`           |     5 |         |
-| `webhooks`     |     6 |         |
-| `telemetry`    |     3 |         |
-| `api_keys`     |     5 |         |
+| Toolset | Tools |  |
+| --- | --: | --- |
+| `workflows` | 7 | Delegate a task to a coding agent, run in a fresh sandbox, wait for long jobs, clean up, read a web page, live desktop view |
+| `sandboxes` | 17 |  |
+| `commands` | 7 |  |
+| `files` | 13 |  |
+| `agents` | 6 |  |
+| `snapshots` | 14 |  |
+| `account` | 13 |  |
+| `computer` | 29 | Screenshots, clicks, typing, apps, and windows on the sandbox desktop |
+| `environments` | 11 |  |
+| `network` | 2 |  |
+| `credentials` | 17 |  |
+| `ci` | 5 |  |
+| `webhooks` | 6 |  |
+| `telemetry` | 3 |  |
+| `api_keys` | 5 |  |
+
+In clients that show MCP Apps (Claude, ChatGPT, VS Code, Goose), `show_desktop` opens the live desktop in the chat, with buttons to pop it out, go full screen, share a screenshot with the model, or stop the sandbox.
+
+Sandboxes the server creates get the label `managed-by=boat-mcp`. Large machines and multi-sandbox creates need `confirm: true`, so the model has to ask you first. `BOAT_MCP_READ_ONLY=true` offers only read-only tools.
+
+The local server adds `push_folder`, which copies a folder from your computer into a sandbox (only files git keeps). It only reads inside the folder the client starts it in, or `BOAT_MCP_LOCAL_ROOT`.
 
 ## Hosting
 
@@ -76,7 +94,7 @@ The server is an OAuth resource server. Clients discover boat.dev as the authori
 | --- | --- | --- |
 | `BOAT_MCP_PUBLIC_URL` | required | Public URL of the MCP endpoint |
 | `PORT` | `3000` |  |
-| `BOAT_MCP_TOOLSETS` | defaults |  |
+| `BOAT_MCP_TOOLSETS` | all |  |
 | `BOAT_MCP_SCOPES` | everyday sandbox set | Scopes clients request at sign-in |
 | `BOAT_OAUTH_ISSUER` | `https://boat.dev` |  |
 | `BOAT_API_URL` | `https://boat.dev/api/v1` |  |
@@ -98,6 +116,7 @@ Hosting it means users trust you with their boat tokens. For personal use, run i
 mise exec -- pnpm install
 mise exec -- pnpm check                 # lint, types, tests
 mise exec -- pnpm e2e                   # real sandbox lifecycle; needs BOAT_API_KEY in .env
+mise exec -- pnpm eval                  # real tasks through headless Claude Code; prints pass rate, turns, cost
 mise exec -- pnpm sync-openapi --fetch  # pull boat's latest API and regenerate
 ```
 

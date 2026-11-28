@@ -1,9 +1,9 @@
 import type { OAuthMetadata } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 
+import { allCapabilities } from "../src/capabilities/index.ts";
 import { createHttpHandler } from "../src/http/handler.ts";
 import { createBoatTokenVerifier } from "../src/http/token-verifier.ts";
-import { selectApiTools } from "../src/tools/api-tools.ts";
 
 const RESOURCE = new URL("https://mcp.example.test/mcp");
 const AUTHORIZATION_SERVER: OAuthMetadata = {
@@ -106,7 +106,15 @@ function handle(request: Request): Promise<Response> {
     }),
     apiUrl: "https://boat.test/api/v1",
     scopes: ["sandbox.read", "exec"],
-    tools: selectApiTools(["account"]),
+    capabilities: allCapabilities(),
+    presentation: {
+      mode: "tools",
+      selection: {
+        toolsets: ["account"],
+        allowed: ["account"],
+        readOnly: false,
+      },
+    },
     version: "0.0.0-test",
   });
   return handler(request);

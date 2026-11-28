@@ -21,7 +21,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ user: { id?: string; login?: string; email?: string | null; displayName?: string; connectionMethod?: string; connectionMethods?: string[]; accountPlan?: string; serviceAccount?: boolean; accountStatus?: \"active\" | \"suspended\" | \"closed\"; suspended?: boolean; ... }; type?: \"user.info\" }"
   },
   {
     "id": "getCallerAddress",
@@ -42,7 +43,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ address: string | null; type?: \"caller.address\" }"
   },
   {
     "id": "listOrganizations",
@@ -63,7 +65,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ activeWalletChosen: boolean; orgs: ({ id: string; name: string; type: \"personal\" | \"org\"; role: \"owner\" | \"member\"; memberCount: number; active: boolean; subscriptionStatus?: string })[]; type?: \"org.list\" }"
   },
   {
     "id": "updateOrganization",
@@ -102,7 +105,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ ok?: boolean; type?: string; success?: boolean; name?: string; newSandboxesPrivate?: boolean }"
   },
   {
     "id": "setActiveOrganization",
@@ -133,7 +137,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ active: { id: string; name: string; type: \"personal\" | \"org\" }; type?: \"org.active_updated\" }"
   },
   {
     "id": "getDataRetention",
@@ -154,7 +159,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ enabled: boolean; enabledAt: string | null; type?: \"data_retention.info\" | \"data_retention.updated\"; queuedSandboxes?: number; acceptedDeletionOperationsIrreversible?: boolean; snapshotsOff?: boolean; snapshotsOffAt?: string | null; monitoringOff?: boolean; monitoringOffAt?: string | null }"
   },
   {
     "id": "updateDataRetention",
@@ -192,7 +198,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ enabled: boolean; enabledAt: string | null; type?: \"data_retention.info\" | \"data_retention.updated\"; queuedSandboxes?: number; acceptedDeletionOperationsIrreversible?: boolean; snapshotsOff?: boolean; snapshotsOffAt?: string | null; monitoringOff?: boolean; monitoringOffAt?: string | null }"
   },
   {
     "id": "getDeletionOperation",
@@ -223,7 +230,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ operation: { id: string; kind: \"sandbox\" | \"snapshot\"; targetId: string; reason: \"explicit\" | \"zdr\" | \"account\"; status: \"pending\" | \"processing\" | \"blocked\" | \"completed\"; attemptCount: number; requestedAt: string; completedAt: string | null; stage?: \"removing\" | \"waiting_for_uploads\" | \"retrying\" | \"completed\"; expectedBy?: string | null }; type?: \"deletion.operation\" | \"sandbox.deleting\" | \"snapshot.deleting\" }"
   },
   {
     "id": "limits",
@@ -256,7 +264,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ canStart: boolean; activeSandboxes: number; maxActiveSandboxes: number; billingStatus: string; accessTier?: string; blockedReason?: string | null; currentLimits?: { activeSandboxes?: number; creationRatePerMinute?: number; creationRequestsPerHour?: number | null; creationRequestsPerDay?: number | null }; standardLimits?: { activeSandboxes?: number; creationRatePerMinute?: number; creationRequestsPerHour?: number | null; creationRequestsPerDay?: number | null }; trialLimits?: { activeSandboxes?: number; creationRatePerMinute?: number; creationRequestsPerHour?: number | null; creationRequestsPerDay?: number | null }; upgradeEffects?: object; ... }"
   },
   {
     "id": "repos",
@@ -320,7 +329,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ installations: ({ type?: string; accountLogin?: string; accountAvatarUrl?: string | null; repositories?: ({ id?: number; databaseId?: string; name?: string; fullName?: string; description?: string | null; url?: string; private?: boolean; permissions?: string; pushedAt?: string | null; lastUserCommitAt?: string | null })[] })[]; environmentId: string; selectedRepositories: ({ baseBranch?: string; setupRoutineId?: string | null; setupScript?: string; setupBlocking?: boolean })[]; subenvironmentId?: string | null; pageInfo?: { nextCursor: string | null; hasMore: boolean; limit: number } }"
   },
   {
     "id": "selectRepo",
@@ -352,7 +362,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; environmentId: string; selectedRepositories: ({ baseBranch?: string; setupRoutineId?: string | null; setupScript?: string; setupBlocking?: boolean })[]; subenvironmentId?: string | null }"
   },
   {
     "id": "apiKeys",
@@ -373,7 +384,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ apiKeys: ({ id: string; name: string; credentialLane: \"legacy\" | \"scoped-v1\"; keyPrefix: string; keyLastFour: string; sandboxId: string | null; createdAt: string; lastUsedAt: string | null; usage: { requests: number; windowDays: 30 }; resources: { total: number; sandboxes: number; agents: number }; ... })[]; catalog: { actions: string[]; presets: Record<string, string[]>; defaultTtl: string; maxTtl: string; scopedCreationEnabled: boolean; scopeResources?: { sandboxes: {...}[]; environments: {...}[] } } }"
   },
   {
     "id": "createScopedApiKey",
@@ -435,7 +447,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ apiKey: { id: string; name: string; credentialLane: \"legacy\" | \"scoped-v1\"; keyPrefix: string; keyLastFour: string; sandboxId: string | null; createdAt: string; lastUsedAt: string | null; usage: { requests: number; windowDays: 30 }; resources: { total: number; sandboxes: number; agents: number }; ... }; secret: string; apiKeys: ({ id: string; name: string; credentialLane: \"legacy\" | \"scoped-v1\"; keyPrefix: string; keyLastFour: string; sandboxId: string | null; createdAt: string; lastUsedAt: string | null; usage: { requests: number; windowDays: 30 }; resources: { total: number; sandboxes: number; agents: number }; ... })[] }"
   },
   {
     "id": "revokeApiKey",
@@ -464,7 +477,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ apiKeys: ({ id: string; name: string; credentialLane: \"legacy\" | \"scoped-v1\"; keyPrefix: string; keyLastFour: string; sandboxId: string | null; createdAt: string; lastUsedAt: string | null; usage: { requests: number; windowDays: 30 }; resources: { total: number; sandboxes: number; agents: number }; ... })[] }"
   },
   {
     "id": "rotateApiKey",
@@ -493,7 +507,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ apiKey: { id: string; name: string; credentialLane: \"legacy\" | \"scoped-v1\"; keyPrefix: string; keyLastFour: string; sandboxId: string | null; createdAt: string; lastUsedAt: string | null; usage: { requests: number; windowDays: 30 }; resources: { total: number; sandboxes: number; agents: number }; ... }; secret: string; apiKeys: ({ id: string; name: string; credentialLane: \"legacy\" | \"scoped-v1\"; keyPrefix: string; keyLastFour: string; sandboxId: string | null; createdAt: string; lastUsedAt: string | null; usage: { requests: number; windowDays: 30 }; resources: { total: number; sandboxes: number; agents: number }; ... })[] }"
   },
   {
     "id": "apiKeyUsage",
@@ -523,7 +538,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ createdResources: ({ kind: \"sandbox\" | \"agent\"; id: string; name: string; state: string; createdAt: string | null })[] }"
   },
   {
     "id": "listWebhooks",
@@ -544,7 +560,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ webhooks: ({ id: string; name: string | null; url: string; events: string[]; createdAt: string; updatedAt: string })[] }"
   },
   {
     "id": "createWebhook",
@@ -597,7 +614,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ webhook: { id: string; name: string | null; url: string; events: string[]; createdAt: string; updatedAt: string } }"
   },
   {
     "id": "getWebhook",
@@ -627,7 +645,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ webhook: { id: string; name: string | null; url: string; events: string[]; createdAt: string; updatedAt: string } }"
   },
   {
     "id": "updateWebhook",
@@ -684,7 +703,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ webhook: { id: string; name: string | null; url: string; events: string[]; createdAt: string; updatedAt: string } }"
   },
   {
     "id": "deleteWebhook",
@@ -714,7 +734,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string }"
   },
   {
     "id": "rotateWebhookSigningSecret",
@@ -744,7 +765,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ webhook: { id: string; name: string | null; url: string; events: string[]; createdAt: string; updatedAt: string } }"
   },
   {
     "id": "getTelemetry",
@@ -765,7 +787,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ telemetry: null | { endpoint: string; headers: string[]; lastExportAt: string | null; lastError: null | { message: string; status: number | null; at: string }; createdAt: string } }"
   },
   {
     "id": "setTelemetry",
@@ -806,7 +829,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ telemetry: null | { endpoint: string; headers: string[]; lastExportAt: string | null; lastError: null | { message: string; status: number | null; at: string }; createdAt: string } }"
   },
   {
     "id": "deleteTelemetry",
@@ -827,7 +851,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ telemetry: null | { endpoint: string; headers: string[]; lastExportAt: string | null; lastError: null | { message: string; status: number | null; at: string }; createdAt: string } }"
   },
   {
     "id": "getCiOverview",
@@ -878,7 +903,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ setup: { complete?: boolean; next?: string | null; steps?: { id?: string; title?: string; done?: boolean; detail?: string }[]; problems?: { jobId?: string; repo?: string; message?: string; at?: string; count?: number }[] }; installations: ({ id: string; accountLogin: string; accountType: \"Organization\" | \"User\"; manageUrl: string; repositories: ({ fullName: string; private: boolean; htmlUrl: string; status: \"ok\" | \"no-jobs\" | \"failing\" | \"public-blocked\"; jobs7d: number; lastState?: null | string; lastAt?: string | null; lastError?: string | null })[]; teamId?: string | null; allowPublicRepos?: boolean; publicRepoUsers?: string[] })[]; counts: { all?: number; active?: number; failed?: number }; stats: { jobs?: number; running?: number; successRate?: number | null; medianWaitSeconds?: number | null; medianRunSeconds?: number | null; costDollars?: number; perDay?: { day?: string; success?: number; failure?: number; other?: number }[] }; jobs: ({ id: string; repo: string; jobName: string; label: string; machineClass: \"small\" | \"default\" | \"large\" | \"xlarge\"; state: string; queuedAt: string; runId?: string; workflowName?: string | null; headBranch?: string | null; ... })[]; type?: \"ci.overview\"; filter?: { account?: string | null; repo?: string | null; state?: \"all\" | \"active\" | \"failed\" } }"
   },
   {
     "id": "connectCiGithub",
@@ -912,7 +938,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ installUrl: string; type?: \"ci.connect\" }"
   },
   {
     "id": "setCiPublicRepos",
@@ -966,7 +993,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ allowPublicRepos: boolean; publicRepoUsers: ({ login?: string; avatarUrl?: string | null })[]; type?: \"ci.public\" }"
   },
   {
     "id": "getCiJob",
@@ -996,7 +1024,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ job: { id: string; repo: string; jobName: string; label: string; machineClass: \"small\" | \"default\" | \"large\" | \"xlarge\"; state: string; queuedAt: string; runId?: string; workflowName?: string | null; headBranch?: string | null; ... }; type?: \"ci.job\" }"
   },
   {
     "id": "getCiJobLog",
@@ -1026,7 +1055,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ log: string; type?: \"ci.job.logs\" }"
   },
   {
     "id": "listCredentialProfiles",
@@ -1047,7 +1077,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ profiles: ({ id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... })[] }"
   },
   {
     "id": "createCredentialProfile",
@@ -1086,7 +1117,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profile: { id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... } }"
   },
   {
     "id": "updateCredentialProfile",
@@ -1155,7 +1187,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profile: { id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... } }"
   },
   {
     "id": "deleteCredentialProfile",
@@ -1185,7 +1218,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean }"
   },
   {
     "id": "setCredentialProfileKey",
@@ -1248,7 +1282,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profile: { id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... } }"
   },
   {
     "id": "deleteCredentialProfileKey",
@@ -1302,7 +1337,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profile: { id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... } }"
   },
   {
     "id": "listCredentialAccounts",
@@ -1356,7 +1392,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profileId: string; credential: string; accounts: { id: string; label: string; active: boolean; addedAt?: string }[] }"
   },
   {
     "id": "addCredentialAccount",
@@ -1419,7 +1456,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profileId: string; credential: string; accounts: { id: string; label: string; active: boolean; addedAt?: string }[] }"
   },
   {
     "id": "switchCredentialAccount",
@@ -1479,7 +1517,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profileId: string; credential: string; accounts: { id: string; label: string; active: boolean; addedAt?: string }[] }"
   },
   {
     "id": "deleteCredentialAccount",
@@ -1539,7 +1578,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profileId: string; credential: string; accounts: { id: string; label: string; active: boolean; addedAt?: string }[] }"
   },
   {
     "id": "setCredentialProfileCustomApi",
@@ -1591,7 +1631,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profile: { id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... } }"
   },
   {
     "id": "deleteCredentialProfileCustomApi",
@@ -1628,7 +1669,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; profile: { id: string; name: string; isDefault: boolean; owner: { id: string; kind: \"personal\" | \"org\"; name: string; aiProxyEnabled: boolean }; canManage: boolean; connected: string[]; customApis: string[]; createdAt: string; updatedAt: string; accounts?: Record<string, {...}[]>; ... } }"
   },
   {
     "id": "getAiProxy",
@@ -1656,7 +1698,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; accountId: string; org: boolean; enabled: boolean; enabledAt: string | null; pricing: { dailyDollars: number; dollarsPer1000Requests: number }; proxyUrl: string }"
   },
   {
     "id": "updateAiProxy",
@@ -1689,7 +1732,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; accountId: string; org: boolean; enabled: boolean; enabledAt: string | null; pricing: { dailyDollars: number; dollarsPer1000Requests: number }; proxyUrl: string }"
   },
   {
     "id": "getAiUsage",
@@ -1730,7 +1774,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ accountId: string | null; profileId: string | null; since: string; sandboxes: ({ sandboxId: string | null; name: string | null; blocked: boolean; usage: { requests: number; errors: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }[]; totals: { requests: number; errors: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }; dollars: number })[]; usage: { requests: number; errors: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }[]; totals: { requests: number; errors: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }; dollars: number }"
   },
   {
     "id": "getSandboxAiUsage",
@@ -1770,7 +1815,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandboxId: string; blocked: boolean; proxied: boolean; credentialProfileId: string | null; since: string; usage: { requests: number; errors: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }[]; totals: { requests: number; errors: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }; dollars: number }"
   },
   {
     "id": "setSandboxAiAccess",
@@ -1805,7 +1851,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; sandboxId: string; blocked: boolean }"
   },
   {
     "id": "secrets",
@@ -1826,7 +1873,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ environmentId: string; envContents: string; secretFiles: { path: string; contents: string }[]; success?: boolean; subenvironmentId?: string; pushed?: object }"
   },
   {
     "id": "updateSecrets",
@@ -1875,7 +1923,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ environmentId: string; envContents: string; secretFiles: { path: string; contents: string }[]; success?: boolean; subenvironmentId?: string; pushed?: object }"
   },
   {
     "id": "environments",
@@ -1914,7 +1963,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ environments: ({ id: string; name: string; isDefault: boolean; latestVersionId: string | null; safeForThirdParties: boolean; passGithub: boolean; passSecrets: boolean; passSandboxCredentials: boolean; passAgentsCredentials: boolean; envContents: string; ... })[]; ok?: boolean; type?: \"environments.list\" }"
   },
   {
     "id": "createEnvironment",
@@ -1953,7 +2003,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ environments: ({ id: string; name: string; isDefault: boolean; latestVersionId: string | null; safeForThirdParties: boolean; passGithub: boolean; passSecrets: boolean; passSandboxCredentials: boolean; passAgentsCredentials: boolean; envContents: string; ... })[]; ok?: boolean; type?: \"environments.list\" }"
   },
   {
     "id": "updateEnvironment",
@@ -2193,7 +2244,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; environment?: { id: string; name: string; isDefault: boolean; latestVersionId: string | null; safeForThirdParties: boolean; passGithub: boolean; passSecrets: boolean; passSandboxCredentials: boolean; passAgentsCredentials: boolean; envContents: string; ... } | null }"
   },
   {
     "id": "deleteEnvironment",
@@ -2230,7 +2282,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; environment?: { id: string; name: string; isDefault: boolean; latestVersionId: string | null; safeForThirdParties: boolean; passGithub: boolean; passSecrets: boolean; passSandboxCredentials: boolean; passAgentsCredentials: boolean; envContents: string; ... } | null }"
   },
   {
     "id": "upgradeEnvironment",
@@ -2273,7 +2326,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; upgraded: number; failed: number; upgradedLive?: number; upgradedStopped?: number; failures?: ({ sandboxId?: string | null; error?: \"network_policy_unsupported\" | \"network_policy_agent_outdated\" | \"network_policy_pending\" | \"upgrade_failed\"; message?: string })[]; latestVersionId?: string }"
   },
   {
     "id": "setEnvironmentVar",
@@ -2320,7 +2374,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; versionId?: string; versionNumber?: number }"
   },
   {
     "id": "deleteEnvironmentVar",
@@ -2363,7 +2418,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; versionId?: string; versionNumber?: number }"
   },
   {
     "id": "setEnvironmentSecretFile",
@@ -2408,7 +2464,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; versionId?: string; versionNumber?: number }"
   },
   {
     "id": "deleteEnvironmentSecretFile",
@@ -2449,7 +2506,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; versionId?: string; versionNumber?: number }"
   },
   {
     "id": "addEnvironmentRepo",
@@ -2494,7 +2552,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; versionId?: string; versionNumber?: number }"
   },
   {
     "id": "deleteEnvironmentRepo",
@@ -2536,7 +2595,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; versionId?: string; versionNumber?: number }"
   },
   {
     "id": "sandboxes",
@@ -2633,7 +2693,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandboxes: ({ id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... })[]; type?: \"sandbox.list\"; pageInfo?: { nextCursor: string | null; hasMore: boolean; limit: number }; deletedCost?: { since: string; seconds: number; dollars: number } }"
   },
   {
     "id": "create",
@@ -2929,7 +2990,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ status: \"provisioning\" | \"ready\"; ttlSeconds: number | null; sandbox: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... }; type?: \"sandbox.created\"; sandboxes?: ({ id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... })[]; hostedPorts?: ({ port: number; url?: string; isProtected?: boolean; access?: \"private\" | \"public\"; localhost?: boolean; error?: string; message?: string })[]; giftLimitNotice?: string }"
   },
   {
     "id": "get",
@@ -2960,7 +3022,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandbox: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... }; type?: string; giftLimitNotice?: string }"
   },
   {
     "id": "update",
@@ -3031,7 +3094,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandbox: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... }; type?: string; giftLimitNotice?: string }"
   },
   {
     "id": "deleteSandbox",
@@ -3062,7 +3126,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ operation: { id: string; kind: \"sandbox\" | \"snapshot\"; targetId: string; reason: \"explicit\" | \"zdr\" | \"account\"; status: \"pending\" | \"processing\" | \"blocked\" | \"completed\"; attemptCount: number; requestedAt: string; completedAt: string | null; stage?: \"removing\" | \"waiting_for_uploads\" | \"retrying\" | \"completed\"; expectedBy?: string | null }; type?: \"deletion.operation\" | \"sandbox.deleting\" | \"snapshot.deleting\" }"
   },
   {
     "id": "stop",
@@ -3099,7 +3164,8 @@ export const operations: readonly Operation[] = [
     "responseTypes": [
       "application/json",
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; status: string; type?: string; sandbox?: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... } | null; forced?: boolean; operation?: { id: string; status: \"pending\" | \"failing\" | \"completed\" | \"superseded\"; requestedAt: string | null; lastAttemptAt: string | null; error: string | null; endedAt: string | null; forced?: boolean } | null; statusUrl?: string | null; giftLimitNotice?: string; conversationId?: string }"
   },
   {
     "id": "share",
@@ -3130,7 +3196,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandbox?: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... }; restartRequired?: boolean; message?: string }"
   },
   {
     "id": "unshare",
@@ -3161,7 +3228,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandbox?: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... }; message?: string }"
   },
   {
     "id": "recover",
@@ -3192,7 +3260,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ ok?: boolean; type?: string; status?: \"recovering\"; message?: string }"
   },
   {
     "id": "resume",
@@ -3270,7 +3339,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; status: string; type?: string; sandbox?: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... } | null; forced?: boolean; operation?: { id: string; status: \"pending\" | \"failing\" | \"completed\" | \"superseded\"; requestedAt: string | null; lastAttemptAt: string | null; error: string | null; endedAt: string | null; forced?: boolean } | null; statusUrl?: string | null; giftLimitNotice?: string; conversationId?: string }"
   },
   {
     "id": "fork",
@@ -3462,7 +3532,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; status: string; type?: string; sandbox?: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... } | null; forced?: boolean; operation?: { id: string; status: \"pending\" | \"failing\" | \"completed\" | \"superseded\"; requestedAt: string | null; lastAttemptAt: string | null; error: string | null; endedAt: string | null; forced?: boolean } | null; statusUrl?: string | null; giftLimitNotice?: string; conversationId?: string }"
   },
   {
     "id": "prompt",
@@ -3578,7 +3649,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; promptId: string; promptRun: { id: string; promptId: string; sandboxId: string; status: string; done: boolean; createdAt?: string | null; model?: string | null; reasoningEffort?: string | null; fast?: boolean | null; speed?: \"standard\" | \"fast\" | \"ultrafast\" | null; ... }; status: \"queued\"; provider: string; type?: \"prompt.queued\"; conversationId?: string | null; model?: string | null; reasoningEffort?: string | null; fast?: boolean; ... }"
   },
   {
     "id": "events",
@@ -3646,7 +3718,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; events: ({ type: string; id?: string; timestamp?: number; taskId?: string | null; conversationId?: string | null; data?: object })[]; type?: \"events.list\"; pageInfo?: { nextCursor: string | null; hasMore: boolean; limit: number } }"
   },
   {
     "id": "conversations",
@@ -3677,7 +3750,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; conversations: ({ id: string; createdAt: string | null; lastPromptAt: string | null; prompts: number; running: boolean; lastHarness: string | null; lastModel: string | null; lastPromptPreview: string | null; current: boolean })[]; type?: \"conversation.list\" }"
   },
   {
     "id": "promptRunStatus",
@@ -3713,7 +3787,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; promptRun: { id: string; promptId: string; sandboxId: string; status: string; done: boolean; createdAt?: string | null; model?: string | null; reasoningEffort?: string | null; fast?: boolean | null; speed?: \"standard\" | \"fast\" | \"ultrafast\" | null; ... }; type?: \"prompt.run\" }"
   },
   {
     "id": "getStop",
@@ -3749,7 +3824,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; stop: { id: string; status: \"pending\" | \"failing\" | \"completed\" | \"superseded\"; requestedAt: string | null; lastAttemptAt: string | null; error: string | null; endedAt: string | null; forced?: boolean }; type?: \"stop.status\" }"
   },
   {
     "id": "readFile",
@@ -3796,7 +3872,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; path: string; encoding: \"utf8\" | \"base64\"; size: number; content: string; type?: \"file.read\" }"
   },
   {
     "id": "writeFile",
@@ -3844,7 +3921,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; path: string; encoding: \"utf8\" | \"base64\"; size: number; type?: \"file.written\" }"
   },
   {
     "id": "deleteFile",
@@ -3886,7 +3964,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ path: string; type?: \"file.deleted\"; success?: boolean }"
   },
   {
     "id": "listFiles",
@@ -3923,7 +4002,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ path: string; files: { name: string; path: string; isDir: boolean; isSymlink: boolean; size: number; mode: string; modifiedAt: string }[]; truncated: boolean; type?: \"file.list\"; success?: boolean }"
   },
   {
     "id": "getFileInfo",
@@ -3960,7 +4040,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ type?: \"file.info\" | \"folder.created\" | \"file.permissions_set\"; success?: boolean }"
   },
   {
     "id": "searchFiles",
@@ -4002,7 +4083,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ files: string[]; truncated: boolean; type?: \"file.search\"; success?: boolean; errors?: string[] }"
   },
   {
     "id": "findInFiles",
@@ -4049,7 +4131,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ matches: { file: string; line: number; content: string }[]; truncated: boolean; type?: \"file.find\"; success?: boolean; errors?: string[] }"
   },
   {
     "id": "createFolder",
@@ -4089,7 +4172,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ type?: \"file.info\" | \"folder.created\" | \"file.permissions_set\"; success?: boolean }"
   },
   {
     "id": "moveFile",
@@ -4134,7 +4218,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ path: string; destination: string; type?: \"file.moved\"; success?: boolean }"
   },
   {
     "id": "setFilePermissions",
@@ -4174,7 +4259,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ type?: \"file.info\" | \"folder.created\" | \"file.permissions_set\"; success?: boolean }"
   },
   {
     "id": "replaceInFiles",
@@ -4225,7 +4311,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ results: { file: string; success: boolean; replacements?: number; error?: string }[]; type?: \"file.replaced\"; success?: boolean }"
   },
   {
     "id": "createDownloadUrl",
@@ -4268,7 +4355,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ url: string; method: \"GET\" | \"PUT\"; path: string; expiresAt: string; type?: \"file.download_url\" | \"file.upload_url\" }"
   },
   {
     "id": "createUploadUrl",
@@ -4311,7 +4399,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ url: string; method: \"GET\" | \"PUT\"; path: string; expiresAt: string; type?: \"file.download_url\" | \"file.upload_url\" }"
   },
   {
     "id": "command",
@@ -4368,7 +4457,8 @@ export const operations: readonly Operation[] = [
     "responseTypes": [
       "application/json",
       "application/x-ndjson"
-    ]
+    ],
+    "returns": "{ success: boolean; exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; type?: \"command.finished\"; commandId?: string; signal?: string | null; oomKilled?: boolean; stdoutTruncated?: boolean; ... } | { success: boolean; processId: number; pid: number; command: string; startedAt: string; type?: \"command.started\"; commandId?: string; cwd?: string; logPath?: string; errLogPath?: string }"
   },
   {
     "id": "commandStatus",
@@ -4426,7 +4516,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ success: boolean; processId: number; status: \"running\" | \"exited\" | \"lost\"; running: boolean; exitCode: number | null; stdout: string; stderr: string; type?: \"command.status\"; pid?: number; known?: boolean; ... }"
   },
   {
     "id": "stopCommand",
@@ -4464,7 +4555,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ processId: number; running: boolean; signaled: boolean; command: { commandId: string; sandboxId: string; command: string; mode: \"sync\" | \"stream\" | \"detached\" | \"process\"; status: string; stdoutBytes: number; stderrBytes: number; outputTruncated: boolean; startedAt: string; cwd?: string | null; ... } | null; type?: \"command.stopped\" }"
   },
   {
     "id": "attachCommand",
@@ -4517,7 +4609,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/x-ndjson"
-    ]
+    ],
+    "returns": ""
   },
   {
     "id": "commandHistory",
@@ -4580,7 +4673,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ commands: ({ commandId: string; sandboxId: string; command: string; mode: \"sync\" | \"stream\" | \"detached\" | \"process\"; status: string; stdoutBytes: number; stderrBytes: number; outputTruncated: boolean; startedAt: string; cwd?: string | null; ... })[]; nextCursor: string | null; type?: \"command.list\" }"
   },
   {
     "id": "getCommand",
@@ -4616,7 +4710,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ command: { commandId: string; sandboxId: string; command: string; mode: \"sync\" | \"stream\" | \"detached\" | \"process\"; status: string; stdoutBytes: number; stderrBytes: number; outputTruncated: boolean; startedAt: string; cwd?: string | null; ... }; type?: \"command.info\" }"
   },
   {
     "id": "commandLogs",
@@ -4685,7 +4780,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ commandId: string; stream: \"stdout\" | \"stderr\"; offset: number; nextOffset: number; size: number; encoding: \"utf8\" | \"base64\"; data: string; done: boolean; type?: \"command.logs\" }"
   },
   {
     "id": "processes",
@@ -4716,7 +4812,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ live: boolean; sampledAt: string | null; total: number; processes: ({ pid: number; command: string; parentPid?: number; user?: string; cpuPercent?: number; memoryMB?: number; startedAt?: string; commandId?: string | null })[]; type?: \"process.list\" }"
   },
   {
     "id": "artifact",
@@ -4753,7 +4850,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/octet-stream"
-    ]
+    ],
+    "returns": ""
   },
   {
     "id": "steer",
@@ -4798,7 +4896,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; conversationId: string; promptId: string; native: boolean; status: \"steered\"; type?: \"prompt.steered\"; mode?: \"native\" | \"fallback\" | \"late\" }"
   },
   {
     "id": "interrupt",
@@ -4835,7 +4934,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ id: string; status: string; type?: string; sandbox?: { id: string; name: string; state: string; desktopAvailable: boolean; snapshotAvailable: boolean; error?: string | null; dataExpiredAt?: string | null; stoppedAt?: string | null; labels?: Record<string, string>; health?: \"ok\" | \"degraded\"; ... } | null; forced?: boolean; operation?: { id: string; status: \"pending\" | \"failing\" | \"completed\" | \"superseded\"; requestedAt: string | null; lastAttemptAt: string | null; error: string | null; endedAt: string | null; forced?: boolean } | null; statusUrl?: string | null; giftLimitNotice?: string; conversationId?: string }"
   },
   {
     "id": "desktop",
@@ -4889,7 +4989,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ type: string; success?: boolean; desktopUrl?: string | null; ip?: string | null; mode?: string; provisioning?: boolean; message?: string }"
   },
   {
     "id": "hostPort",
@@ -4941,7 +5042,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ type: string; success?: boolean; port?: number; url?: string; isProtected?: boolean; access?: \"private\" | \"public\"; localhost?: boolean }"
   },
   {
     "id": "getNetworkPolicy",
@@ -4985,7 +5087,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ network: { mode: \"open\" | \"deny\" | \"allow\"; allow: string[]; status: \"enforced\" | \"pending\" | \"none\"; updatedAt: string | null; inbound?: \"open\" | \"boat-only\"; inboundAllow?: string[]; pendingReason?: \"host\" | \"transfer\"; apiBound?: boolean | null; source?: \"environment\" | \"sandbox\" | \"default\" }; type?: \"network.info\" | \"network.updated\"; sandbox?: { id?: string; state?: string | null }; access?: { canChange?: boolean; managed?: boolean } }"
   },
   {
     "id": "setNetworkPolicy",
@@ -5090,7 +5193,8 @@ export const operations: readonly Operation[] = [
     "responseTypes": [
       "application/json",
       "application/json"
-    ]
+    ],
+    "returns": "{ network: { mode: \"open\" | \"deny\" | \"allow\"; allow: string[]; status: \"enforced\" | \"pending\" | \"none\"; updatedAt: string | null; inbound?: \"open\" | \"boat-only\"; inboundAllow?: string[]; pendingReason?: \"host\" | \"transfer\"; apiBound?: boolean | null; source?: \"environment\" | \"sandbox\" | \"default\" }; type?: \"network.info\" | \"network.updated\"; sandbox?: { id?: string; state?: string | null }; access?: { canChange?: boolean; managed?: boolean } }"
   },
   {
     "id": "sshKey",
@@ -5141,7 +5245,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ caller?: { address?: string | null; listed?: boolean }; success?: boolean; machineIp?: string | null; sshUser?: string; sshEndpoint?: string | null; hostKey?: string }"
   },
   {
     "id": "listSavedSnapshots",
@@ -5179,7 +5284,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshots: ({ name: string; status: \"saving\" | \"ready\" | \"failed\"; sourceSandboxId: string; createdAt: string; error?: string; snapshotId?: string; type?: string; sizeBytes?: number })[]; type?: \"snapshot.saved.list\"; allowance?: { org?: string | null; orgName?: string | null; included?: number; free?: number; used?: number; extra?: number; extraMonthlyDollars?: number; extraDailyDollars?: number; pricePerExtraMonthlyDollars?: number; pricePerExtraDailyDollars?: number } }"
   },
   {
     "id": "saveSavedSnapshot",
@@ -5213,7 +5319,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ status: \"saving\"; snapshot: { name: string; status: \"saving\" | \"ready\" | \"failed\"; sourceSandboxId: string; createdAt: string; error?: string; snapshotId?: string; type?: string; sizeBytes?: number }; type?: \"snapshot.saved.saving\" }"
   },
   {
     "id": "getSavedSnapshot",
@@ -5242,7 +5349,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshot: { name: string; status: \"saving\" | \"ready\" | \"failed\"; sourceSandboxId: string; createdAt: string; error?: string; snapshotId?: string; type?: string; sizeBytes?: number }; type?: \"snapshot.saved.info\" }"
   },
   {
     "id": "deleteSavedSnapshot",
@@ -5271,7 +5379,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ name: string; status: \"deleted\"; type?: \"snapshot.saved.deleted\" }"
   },
   {
     "id": "listSnapshotShares",
@@ -5300,7 +5409,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ name: string; shares: ({ id: string; codePrefix: string; status: \"active\" | \"revoked\"; useCount: number; lastUsedAt: string | null; revokedAt: string | null; createdAt: string })[]; type?: \"snapshot.share.list\" }"
   },
   {
     "id": "createSnapshotShare",
@@ -5329,7 +5439,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ name: string; shareCode: string; share: { id: string; codePrefix: string; status: \"active\" | \"revoked\"; useCount: number; lastUsedAt: string | null; revokedAt: string | null; createdAt: string }; type?: \"snapshot.share.created\" }"
   },
   {
     "id": "revokeSnapshotShare",
@@ -5364,7 +5475,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ name: string; share: { id: string; codePrefix: string; status: \"active\" | \"revoked\"; useCount: number; lastUsedAt: string | null; revokedAt: string | null; createdAt: string }; type?: \"snapshot.share.revoked\" }"
   },
   {
     "id": "listSnapshots",
@@ -5413,7 +5525,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshots: ({ id: string; sandboxId: string; status: \"completed\"; generation: number | null; createdAt: string; sizeBytes: number | null; fileCount: number | null; kind?: \"base\" | \"incremental\" | null; chainId?: string | null; completedAt?: string | null; ... })[]; type?: \"snapshot.list\"; pageInfo?: { nextCursor: string | null; hasMore: boolean; limit: number } }"
   },
   {
     "id": "listSandboxSnapshots",
@@ -5471,7 +5584,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshots: ({ id: string; sandboxId: string; status: \"completed\"; generation: number | null; createdAt: string; sizeBytes: number | null; fileCount: number | null; kind?: \"base\" | \"incremental\" | null; chainId?: string | null; completedAt?: string | null; ... })[]; type?: \"snapshot.list\"; pageInfo?: { nextCursor: string | null; hasMore: boolean; limit: number } }"
   },
   {
     "id": "deleteSandboxSnapshots",
@@ -5502,7 +5616,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ operations: ({ id: string; kind: \"sandbox\" | \"snapshot\"; targetId: string; reason: \"explicit\" | \"zdr\" | \"account\"; status: \"pending\" | \"processing\" | \"blocked\" | \"completed\"; attemptCount: number; requestedAt: string; completedAt: string | null; stage?: \"removing\" | \"waiting_for_uploads\" | \"retrying\" | \"completed\"; expectedBy?: string | null })[]; type?: \"snapshot.deleting\" }"
   },
   {
     "id": "getLatestSandboxSnapshot",
@@ -5533,7 +5648,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshot: { id: string; sandboxId: string; status: \"completed\"; generation: number | null; createdAt: string; sizeBytes: number | null; fileCount: number | null; kind?: \"base\" | \"incremental\" | null; chainId?: string | null; completedAt?: string | null; ... } | null; type?: \"snapshot.latest\" }"
   },
   {
     "id": "usage",
@@ -5575,7 +5691,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ sandboxId: string; sandboxType: \"small\" | \"default\" | \"large\" | \"xlarge\"; billingMultiplier: number; since: string; until: string; seconds: number; dollars: number; secondsPerDollar: number; running: boolean; type?: string }"
   },
   {
     "id": "deleteSnapshot",
@@ -5606,7 +5723,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ operation: { id: string; kind: \"sandbox\" | \"snapshot\"; targetId: string; reason: \"explicit\" | \"zdr\" | \"account\"; status: \"pending\" | \"processing\" | \"blocked\" | \"completed\"; attemptCount: number; requestedAt: string; completedAt: string | null; stage?: \"removing\" | \"waiting_for_uploads\" | \"retrying\" | \"completed\"; expectedBy?: string | null }; type?: \"deletion.operation\" | \"sandbox.deleting\" | \"snapshot.deleting\" }"
   },
   {
     "id": "getSnapshotTree",
@@ -5637,7 +5755,8 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshotId: string; sandboxId: string; generation: number; treeAvailable: boolean; truncated: boolean; fileCount: number; totalSizeBytes: number; entries: ({ path: string; kind: \"file\" | \"dir\" | \"symlink\"; size?: number })[]; type?: \"snapshot.tree\"; reason?: string }"
   },
   {
     "id": "getSnapshotFile",
@@ -5675,7 +5794,8 @@ export const operations: readonly Operation[] = [
     "responseTypes": [
       "application/octet-stream",
       "application/x-tar"
-    ]
+    ],
+    "returns": ""
   },
   {
     "id": "getSnapshotDownload",
@@ -5706,6 +5826,7 @@ export const operations: readonly Operation[] = [
     },
     "responseTypes": [
       "application/json"
-    ]
+    ],
+    "returns": "{ snapshotId: string; sandboxId: string; kind: \"base\" | \"incremental\" | \"legacy\"; generation: number; expiresInSeconds: number; reconstruct: string; chunks: ({ snapshotId: string; generation: number; chunkIndex: number; r2Key: string; sizeBytes: number | null; sha256: string | null; signedUrl: string })[]; type?: \"snapshot.download\"; inventory?: { r2Key: string; signedUrl: string } | null }"
   }
 ];

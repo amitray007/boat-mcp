@@ -1,17 +1,28 @@
-import { DEFAULT_TOOLSETS, TOOLSETS } from "./tools/catalog.ts";
-import type { Toolset } from "./tools/catalog.ts";
+import { homedir } from "node:os";
+
+import { TOOLSETS } from "./capabilities/catalog.ts";
+import type { Toolset } from "./capabilities/catalog.ts";
+import type { Selection } from "./capabilities/index.ts";
+import { MODES } from "./modes/mode.ts";
+import type { Mode } from "./modes/mode.ts";
 
 type Env = Record<string, string | undefined>;
 
-export interface StdioConfig {
-  apiUrl: string;
-  apiKey: string;
-  toolsets: readonly Toolset[];
+/** How the server presents its capabilities. Shared by both transports. */
+export interface Presentation {
+  mode: Mode;
+  selection: Selection;
 }
 
-export interface HttpConfig {
+export interface StdioConfig extends Presentation {
   apiUrl: string;
-  toolsets: readonly Toolset[];
+  apiKey: string;
+  /** Folder push_folder may copy from, or undefined to leave push_folder off. */
+  localRoot: string | undefined;
+}
+
+export interface HttpConfig extends Presentation {
+  apiUrl: string;
   resourceUrl: URL;
   issuer: string;
   /** OAuth scopes the server asks clients to request. */
@@ -50,20 +61,34 @@ const DEFAULTS = {
 
 export function loadStdioConfig(env: Env): StdioConfig {
   return {
+    ...loadPresentation(env),
     apiUrl: env.BOAT_API_URL ?? DEFAULTS.apiUrl,
     apiKey: required(
       env,
       "BOAT_API_KEY",
       "a boat API key (boat api-key create, or the dashboard)"
     ),
-    toolsets: parseToolsets(env.BOAT_MCP_TOOLSETS),
+    localRoot: localRoot(env),
   };
+}
+
+/**
+ * BOAT_MCP_LOCAL_ROOT, or the folder the client started the server in. A client that starts it
+ * in / or the home folder (some desktop apps do) gets no push_folder unless the variable is set,
+ * so a prompt cannot reach the whole disk.
+ */
+function localRoot(env: Env): string | undefined {
+  if (env.BOAT_MCP_LOCAL_ROOT) {
+    return env.BOAT_MCP_LOCAL_ROOT;
+  }
+  const cwd = process.cwd();
+  return cwd === "/" || cwd === homedir() ? undefined : cwd;
 }
 
 export function loadHttpConfig(env: Env): HttpConfig {
   return {
+    ...loadPresentation(env),
     apiUrl: env.BOAT_API_URL ?? DEFAULTS.apiUrl,
-    toolsets: parseToolsets(env.BOAT_MCP_TOOLSETS),
     resourceUrl: new URL(
       required(
         env,
@@ -85,14 +110,66 @@ export function loadHttpConfig(env: Env): HttpConfig {
   };
 }
 
-/** BOAT_MCP_TOOLSETS: a comma list of toolset names, or "all". Empty means the defaults. */
-function parseToolsets(value: string | undefined): readonly Toolset[] {
-  const names = (value ?? "")
+/**
+ * A connection's presentation: the server's defaults, overridden by `mode` and `toolsets` query
+ * parameters on the MCP URL. A connection can narrow the toolsets but not go past what the
+ * operator allows, and it cannot turn off read-only.
+ */
+export function presentationFor(
+  url: URL,
+  defaults: Presentation
+): Presentation {
+  const mode = url.searchParams.get("mode");
+  const requested = url.searchParams.get("toolsets");
+  const toolsets = requested
+    ? parseToolsets(requested)
+    : defaults.selection.toolsets;
+  const refused = toolsets.filter(
+    (toolset) => !defaults.selection.allowed.includes(toolset)
+  );
+  if (refused.length > 0) {
+    throw new Error(
+      `This server does not offer the toolset ${refused.join(", ")}.`
+    );
+  }
+  return {
+    mode: mode ? parseMode(mode) : defaults.mode,
+    selection: { ...defaults.selection, toolsets },
+  };
+}
+
+/** BOAT_MCP_TOOLSETS both picks the tools-mode toolsets and limits every mode to them. */
+function loadPresentation(env: Env): Presentation {
+  const configured = env.BOAT_MCP_TOOLSETS
+    ? parseToolsets(env.BOAT_MCP_TOOLSETS)
+    : undefined;
+  return {
+    mode: parseMode(env.BOAT_MCP_MODE ?? "code"),
+    selection: {
+      toolsets: configured ?? TOOLSETS,
+      allowed: configured ?? TOOLSETS,
+      readOnly: env.BOAT_MCP_READ_ONLY === "true",
+    },
+  };
+}
+
+function parseMode(value: string): Mode {
+  if (!(MODES as readonly string[]).includes(value)) {
+    throw new Error(
+      `Unknown mode "${value}". Choose from: ${MODES.join(", ")}.`
+    );
+  }
+  return value as Mode;
+}
+
+/** A comma list of toolset names, or "all". Empty means all. */
+function parseToolsets(value: string): readonly Toolset[] {
+  const names = value
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
   if (names.length === 0) {
-    return DEFAULT_TOOLSETS;
+    return TOOLSETS;
   }
   if (names.includes("all")) {
     return TOOLSETS;
@@ -102,7 +179,7 @@ function parseToolsets(value: string | undefined): readonly Toolset[] {
   );
   if (unknown.length > 0) {
     throw new Error(
-      `Unknown toolset ${unknown.join(", ")} in BOAT_MCP_TOOLSETS. Choose from: all, ${TOOLSETS.join(", ")}.`
+      `Unknown toolset ${unknown.join(", ")}. Choose from: all, ${TOOLSETS.join(", ")}.`
     );
   }
   return names as Toolset[];

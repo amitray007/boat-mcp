@@ -10,12 +10,15 @@ export interface Operation {
   request: RequestShape;
   /** Content types of the success responses. */
   responseTypes: string[];
+  /** Short TypeScript-style type of the JSON success response, or "" when it has none. */
+  returns: string;
 }
 
 export interface JsonObjectSchema {
   type: "object";
   properties: Record<string, Record<string, unknown>>;
-  required: string[];
+  required?: string[];
+  [keyword: string]: unknown;
 }
 
 /** Where each input field goes in the HTTP request. */

@@ -37,11 +37,13 @@
     "fix": "ultracite fix",
     "sync-openapi": "node scripts/sync-openapi.ts",
     "smoke": "node scripts/smoke.ts",
-    "e2e": "node --env-file=.env scripts/e2e.ts"
+    "e2e": "node --env-file=.env scripts/e2e.ts",
+    "eval": "node --env-file=.env scripts/eval.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@modelcontextprotocol/server": "^2.4.0"
+    "@modelcontextprotocol/server": "^2.4.0",
+    "quickjs-emscripten": "0.32.0"
   },
   "devDependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.1.1",

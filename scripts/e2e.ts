@@ -11,6 +11,7 @@ if (!key) {
 }
 const client = await startClient(process.argv[2] ?? "dist/cli.js", {
   BOAT_API_KEY: key,
+  BOAT_MCP_MODE: "tools",
 });
 let sandboxId: string | undefined;
 try {

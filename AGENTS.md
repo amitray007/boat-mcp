@@ -2,23 +2,27 @@
 
 A generic, open-source MCP server for the boat.dev API. Every public boat API operation is a tool. Node 24 and pnpm, pinned in `mise.toml`.
 
-Check command: `mise exec -- pnpm check` (Ultracite lint, tsc, Knip, Vitest). CI also runs `pnpm build` and `pnpm smoke`. `pnpm e2e` runs one real sandbox lifecycle against boat; it needs `BOAT_API_KEY` in `.env` and costs a few seconds of a small sandbox.
+Check command: `mise exec -- pnpm check` (Ultracite lint, tsc, Knip, Vitest). CI also runs `pnpm build` and `pnpm smoke`. `pnpm e2e` runs one real sandbox lifecycle against boat; it needs `BOAT_API_KEY` in `.env` and costs a few seconds of a small sandbox. `pnpm eval` runs real tasks through headless Claude Code (default: code mode, Sonnet) and reports pass rate, turns, tool result size, tokens, and cost; run it before and after changing tool descriptions, instructions, or search results, with `--cli` pointing at each build.
 
 Commits and PR titles are Conventional Commits. Never publish to npm by hand.
 
 ## Invariants
 
 - `src/generated/operations.ts` comes from `openapi/boat-v1.yaml` through `pnpm sync-openapi` (`--fetch` refreshes the snapshot first). Never edit it by hand.
-- Every public operation has a tool in `src/tools/catalog.ts` or an entry with a reason in `EXCLUDED`. `test/tools.test.ts` fails when the API gains an operation with neither.
-- Tools are data: a catalog entry plus the generated operation. Add custom tool logic only when one API operation cannot do the job.
+- Every public operation has a tool in `src/capabilities/catalog.ts` or an entry with a reason in `EXCLUDED`. `test/catalog.test.ts` fails when the API gains an operation with neither.
+- API tools are data: a catalog entry plus the generated operation. Add a workflow capability only when one API operation cannot do the job. Every capability must work in all three modes.
+- Code mode runs model-written JavaScript. Keep it in QuickJS with only the `tools` bridge and `console`; never give scripts host, network, or file access.
 - Never log or return tokens or request headers. The HTTP mode keeps only token hashes, in memory, for the verifier's cache window.
 - The HTTP mode is a resource server for boat's own authorization server. Do not add an authorization server, token storage, or token exchange to this repository.
+- Tools that read this computer's files (`src/capabilities/local.ts`) are stdio only and stay inside the local root. Skip symlinks; never follow a path outside it.
 - Keep the code generic: no account, sandbox, or company names in code, docs, or tests.
 
 ## Layout
 
 - `src/boat-api.ts`: the one HTTP client. Splits flat tool input into path, query, and body; reads JSON, NDJSON, text, and binary responses; normalizes boat's error envelope.
-- `src/tools/catalog.ts`: tool name and toolset per operation. `src/tools/api-tools.ts` turns catalog entries into MCP tools; `src/tools/result.ts` turns API results into tool results.
-- `src/server.ts`: builds an `McpServer` for one token. `src/cli.ts` runs it over stdio, or over HTTP with `serve`.
-- `src/http/handler.ts`: the Streamable HTTP fetch handler. An OAuth resource server only: it publishes RFC 9728 metadata naming boat's authorization server, checks bearer tokens with `src/http/token-verifier.ts`, and builds a fresh server per request. It never issues or stores tokens.
-- `scripts/`: OpenAPI sync, smoke test, live e2e test.
+- `src/capabilities/`: everything the server can do, as `Capability` objects (`types.ts`). `api.ts` makes one per catalogued operation (`catalog.ts`), `computer.ts` bridges the sandbox's Cua Driver through `cua-driver call`, `workflows.ts` holds multi-call tools, `web.ts` reads pages with headless Chrome (the driver's browser tools refuse on boat sandboxes), `local.ts` holds stdio-only tools such as `push_folder`, `delegate.ts` hands a task to a coding agent and collects its reply and changed files, `polling.ts` holds the shared wait loop, and `guards.ts` adds the managed label and cost confirmation. `result.ts` shapes results.
+- `src/modes/`: how capabilities reach a client. `tools.ts` registers each as a tool, `search.ts` offers `search_tools` and `call_tool`, `code.ts` offers `execute_code`, which runs scripts in QuickJS (`script-runner.ts`). `signature.ts` renders schemas as short TypeScript-style types for search results and the instructions, which list the common tools (`src/instructions.ts`).
+- `src/server.ts`: builds an `McpServer` for one token and mode. `src/cli.ts` runs it over stdio, or over HTTP with `serve`. `src/ui/desktop-app.ts` is the MCP Apps view for `show_desktop` and its app-only `desktop_view_action` tool, which stdio offers only to clients that declare the `io.modelcontextprotocol/ui` extension; `src/resources.ts` exposes sandbox files.
+- `src/http/handler.ts`: the Streamable HTTP fetch handler. An OAuth resource server only: it publishes RFC 9728 metadata naming boat's authorization server, checks bearer tokens with `src/http/token-verifier.ts`, and builds a fresh server per request. `?mode=` and `?toolsets=` on the URL choose the presentation per connection.
+- `src/generated/`: `operations.ts` from boat's OpenAPI document, and `cua-driver-tools.json`, a snapshot of the driver's tool list (driver 0.23.2).
+- `scripts/`: OpenAPI sync, smoke test, live e2e test, model eval.

@@ -11,8 +11,10 @@ import type {
 } from "@modelcontextprotocol/server";
 
 import { createBoatApi } from "../boat-api.ts";
+import type { Capability } from "../capabilities/types.ts";
+import { presentationFor } from "../config.ts";
+import type { Presentation } from "../config.ts";
 import { createServer } from "../server.ts";
-import type { ApiTool } from "../tools/api-tools.ts";
 
 export interface HttpHandlerOptions {
   /** Public URL of the MCP endpoint, such as https://mcp.example.com/mcp. It is the OAuth resource identifier. */
@@ -23,7 +25,9 @@ export interface HttpHandlerOptions {
   /** Scopes advertised to clients, which request them at sign-in. */
   scopes: string[];
   apiUrl: string;
-  tools: readonly ApiTool[];
+  capabilities: readonly Capability[];
+  /** Default mode and toolsets; a connection can override them with URL query parameters. */
+  presentation: Presentation;
   version: string;
 }
 
@@ -48,14 +52,18 @@ export function createHttpHandler(
       options.resourceUrl
     ),
   });
-  const mcp = createMcpHandler(({ authInfo }) =>
+  const mcp = createMcpHandler(({ authInfo, requestInfo }) =>
     createServer({
       api: createBoatApi({
         baseUrl: options.apiUrl,
         token: authInfo?.token ?? "",
         userAgent: `boat-mcp/${options.version}`,
       }),
-      tools: options.tools,
+      capabilities: options.capabilities,
+      ...presentationFor(
+        new URL(requestInfo?.url ?? options.resourceUrl),
+        options.presentation
+      ),
       version: options.version,
     })
   );
@@ -73,9 +81,25 @@ export function createHttpHandler(
     if (new URL(request.url).pathname !== options.resourceUrl.pathname) {
       return new Response("Not found", { status: 404 });
     }
+    const badQuery = queryProblem(request, options.presentation);
+    if (badQuery) {
+      return new Response(badQuery, { status: 400 });
+    }
     const auth = await authenticate(request);
     return auth instanceof Response
       ? auth
       : mcp.fetch(request, { authInfo: auth });
   };
+}
+
+function queryProblem(
+  request: Request,
+  defaults: Presentation
+): string | undefined {
+  try {
+    presentationFor(new URL(request.url), defaults);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
