@@ -22,7 +22,12 @@ import { parseArgs } from "node:util";
 import { AGENTS, runAgent } from "./eval/agents.ts";
 import type { AgentConfig, ToolCall } from "./eval/agents.ts";
 import { CALC, CALC_TESTS } from "./eval/fixtures.ts";
-import { EXPLORATIONS, REPORT_REQUEST, TASKS } from "./eval/tasks.ts";
+import {
+  EXPLORATIONS,
+  REPORT_REQUEST,
+  SITE_PORT,
+  TASKS,
+} from "./eval/tasks.ts";
 import type { Boat, Facts, Task } from "./eval/tasks.ts";
 import { startClient } from "./lib/stdio-client.ts";
 import type { StdioClient, ToolResult } from "./lib/stdio-client.ts";
@@ -331,14 +336,14 @@ async function prepare(
   // Background processes end with a plain command, so the site runs as a detached command.
   await boat.call("run_command", {
     sandboxId,
-    command: "cd /home/user/evalsite && python3 server.py",
+    command: `cd /home/user/evalsite && EVAL_SITE_PORT=${SITE_PORT} python3 server.py`,
     detached: true,
   });
   const ready = await boat.shell(
     [
       "mkdir -p /home/user/.eval-orig && cp /home/user/proj-b/test_calc.py /home/user/.eval-orig/",
-      "for i in $(seq 1 20); do curl -s -o /dev/null http://localhost:8000/ && break; sleep 0.5; done",
-      "curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/form.html; echo",
+      `for i in $(seq 1 20); do curl -s -o /dev/null http://localhost:${SITE_PORT}/ && break; sleep 0.5; done`,
+      `curl -s -o /dev/null -w '%{http_code}' http://localhost:${SITE_PORT}/form.html; echo`,
       "nproc; python3 -c 'import platform; print(platform.python_version())'",
     ].join("; ")
   );
@@ -481,7 +486,10 @@ function reportCleanupFailure(error: unknown): void {
  */
 async function snapshotBuild(cli: string): Promise<string> {
   const root = path.resolve(path.dirname(cli), "..");
-  const copy = await mkdtemp(path.join(tmpdir(), "boat-mcp-build-"));
+  // Inside the repository, so the copy resolves its dependencies from node_modules.
+  const builds = path.join(root, ".eval", "builds");
+  await mkdir(builds, { recursive: true });
+  const copy = await mkdtemp(path.join(builds, "build-"));
   await Promise.all(
     ["dist", "skills", "assets", "package.json"].map((name) =>
       cp(path.join(root, name), path.join(copy, name), {

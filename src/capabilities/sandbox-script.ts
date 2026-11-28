@@ -54,11 +54,12 @@ export async function runScript(
       })
     )
   );
-  await Promise.all(
-    outputs.map((suffix) =>
-      api.call(operation("deleteFile"), { sandboxId, path: `${base}${suffix}` })
-    )
-  );
+  // The temporary files are removed in the background; the result does not wait for it.
+  for (const suffix of outputs) {
+    api
+      .call(operation("deleteFile"), { sandboxId, path: `${base}${suffix}` })
+      .catch(ignoreCleanupFailure);
+  }
   const failedRead = reads.find(
     (read) => !read.ok || read.body.kind !== "json"
   );
@@ -85,4 +86,9 @@ function scriptCommand(
 ): string {
   const cleanup = inputs.map((suffix) => `${base}${suffix}`).join(" ");
   return `${command}; status=$?; rm -f ${cleanup} ${base}.png; exit $status`;
+}
+
+/** A few small files left in /tmp do no harm. */
+function ignoreCleanupFailure(): void {
+  // Nothing to do.
 }

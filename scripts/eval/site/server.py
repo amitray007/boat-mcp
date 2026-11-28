@@ -1,4 +1,4 @@
-# Eval test site: serves this folder on port 8000 and logs every request as a JSON line.
+# Eval test site: serves this folder on port $EVAL_SITE_PORT and logs every request as a JSON line.
 import json, os, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -29,4 +29,5 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
+PORT = int(os.environ.get("EVAL_SITE_PORT", "8000"))
+ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
