@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/amitray007/boat-mcp/compare/v0.1.6...v0.1.7) (2026-11-28)
+
+
+### Features
+
+* let agents pass a sandbox's name wherever an id goes ([#14](https://github.com/amitray007/boat-mcp/issues/14)) ([3346c5c](https://github.com/amitray007/boat-mcp/commit/3346c5c2f23b7b26dea0db54c7514052897194c3))
+
 ## [0.1.6](https://github.com/amitray007/boat-mcp/compare/v0.1.5...v0.1.6) (2026-11-28)
 
 
