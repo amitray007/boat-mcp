@@ -297,9 +297,8 @@ export const TASKS: Task[] = [
     name: "read-page",
     lane: "parallel",
     prompt: ({ sandboxId }) =>
-      `Using boat sandbox ${sandboxId}, what is the main heading of https://example.com? Reply with the heading only.`,
-    check: ({ answer }) =>
-      expect(/example domain/iu.test(answer), "wrong heading"),
+      `Using boat sandbox ${sandboxId}, what is the main heading of https://httpbin.org/html? Reply with the heading only.`,
+    check: ({ answer }) => expect(/moby.dick/iu.test(answer), "wrong heading"),
     turns: 3,
   },
   {

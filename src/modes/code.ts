@@ -107,9 +107,8 @@ const VALUE_KEY = "__boatValue";
 
 /** Wraps a script so it starts with the saved `state` and hands back what it holds at the end. */
 function withState(code: string, state: string): string {
-  return `globalThis.state = ${state};
-const ${VALUE_KEY} = await (async () => {
-${code}
+  // The script starts on the wrapper's first line, so error line numbers match the script's.
+  return `globalThis.state = ${state}; const ${VALUE_KEY} = await (async () => {${code}
 })();
 return { ${VALUE_KEY}, ${STATE_KEY}: JSON.stringify(globalThis.state ?? {}) };`;
 }

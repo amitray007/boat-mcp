@@ -117,7 +117,8 @@ function webUrl(raw: string): string | undefined {
 export function readCommand(url: string): string {
   const quoted = `'${url.replaceAll("'", "'\\''")}'`;
   const script = Buffer.from(EXTRACT).toString("base64");
-  return `set -o pipefail; timeout 60 google-chrome --headless=new --disable-gpu --no-first-run --user-data-dir=/tmp/boat-mcp-headless --dump-dom ${quoted} 2>/dev/null | python3 -c "$(echo ${script} | base64 -d)" ${quoted}`;
+  // A profile per call: Chrome refuses a profile another read is using (exit 21).
+  return `set -o pipefail; profile=$(mktemp -d /tmp/boat-mcp-headless-XXXXXX); trap 'rm -rf "$profile"' EXIT; timeout 60 google-chrome --headless=new --disable-gpu --no-first-run --user-data-dir="$profile" --dump-dom ${quoted} 2>/dev/null | python3 -c "$(echo ${script} | base64 -d)" ${quoted}`;
 }
 
 function openOnDesktop(api: BoatApi, sandboxId: string, url: string) {
