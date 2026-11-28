@@ -6,13 +6,11 @@ import type { Selection } from "./capabilities/index.ts";
 import type { Capability } from "./capabilities/types.ts";
 import { instructionsFor } from "./instructions.ts";
 import { registerCodeMode } from "./modes/code.ts";
+import type { Mode } from "./modes/mode.ts";
 import { registerSearchMode } from "./modes/search.ts";
 import { registerCapabilityTools } from "./modes/tools.ts";
 import { registerFileResources } from "./resources.ts";
 import { registerDesktopApp } from "./ui/desktop-app.ts";
-
-export const MODES = ["tools", "search", "code"] as const;
-export type Mode = (typeof MODES)[number];
 
 export interface ServerOptions {
   api: BoatApi;
@@ -33,27 +31,20 @@ export function createServer({
   selection,
   version,
 }: ServerOptions): McpServer {
+  const offered = selectCapabilities(
+    capabilities,
+    mode === "tools" ? selection : { ...selection, toolsets: selection.allowed }
+  );
   const server = new McpServer(
     { name: "boat-mcp", version },
-    { instructions: instructionsFor(mode) }
+    { instructions: instructionsFor(mode, offered) }
   );
-  if (mode === "tools") {
-    registerCapabilityTools(
-      server,
-      api,
-      selectCapabilities(capabilities, selection)
-    );
-  } else {
-    const everything = selectCapabilities(capabilities, {
-      ...selection,
-      toolsets: selection.allowed,
-    });
-    (mode === "search" ? registerSearchMode : registerCodeMode)(
-      server,
-      api,
-      everything
-    );
-  }
+  const register = {
+    tools: registerCapabilityTools,
+    search: registerSearchMode,
+    code: registerCodeMode,
+  }[mode];
+  register(server, api, offered);
   registerDesktopApp(server);
   registerFileResources(server, api);
   return server;

@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import type { ApiResult, BoatApi } from "../src/boat-api.ts";
@@ -6,7 +10,10 @@ import {
   allCapabilities,
   selectCapabilities,
 } from "../src/capabilities/index.ts";
+import { localCapabilities } from "../src/capabilities/local.ts";
 import type { Capability, RunContext } from "../src/capabilities/types.ts";
+import { readCommand } from "../src/capabilities/web.ts";
+import { instructionsFor } from "../src/instructions.ts";
 import { searchCapabilities } from "../src/modes/search.ts";
 
 describe("sandbox creation guards", () => {
@@ -174,6 +181,86 @@ describe("desktop driver bridge", () => {
   it("reports a failed driver call as a tool error", () => {
     const result = driverResult(2, "no such window");
     expect(result.isError).toBeTruthy();
+  });
+});
+
+async function project() {
+  const root = await mkdtemp(path.join(tmpdir(), "boat-mcp-push-"));
+  await mkdir(path.join(root, "app", "src"), { recursive: true });
+  await writeFile(path.join(root, "app", "a.txt"), "hi");
+  await writeFile(path.join(root, "app", "src", "b.txt"), "there");
+  await writeFile(path.join(root, "secret.txt"), "outside the folder");
+  await symlink(
+    path.join(root, "secret.txt"),
+    path.join(root, "app", "link.txt")
+  );
+  const [push] = localCapabilities(root) as [Capability];
+  return { root, push };
+}
+
+describe("push_folder", () => {
+  it("copies the folder's files and skips symlinks", async () => {
+    const { push } = await project();
+    const api = recordingApi();
+    const result = await push.run(context(api), {
+      sandboxId: "bx_1",
+      localPath: "app",
+    });
+    const writes = api.calls.map((call) => [
+      call.input.path,
+      call.input.content,
+    ]);
+    expect(writes.toSorted()).toStrictEqual([
+      ["/home/user/app/a.txt", Buffer.from("hi").toString("base64")],
+      ["/home/user/app/src/b.txt", Buffer.from("there").toString("base64")],
+    ]);
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining("link.txt (symlink"),
+    });
+  });
+
+  it("refuses a folder outside its root", async () => {
+    const { push } = await project();
+    const api = recordingApi();
+    const result = await push.run(context(api), {
+      sandboxId: "bx_1",
+      localPath: "/",
+    });
+    expect(result.isError).toBeTruthy();
+    expect(api.calls).toHaveLength(0);
+  });
+});
+
+describe("read_web_page", () => {
+  it("quotes the URL for the shell", () => {
+    expect(readCommand("https://example.com/it's")).toContain(
+      `'https://example.com/it'\\''s'`
+    );
+  });
+
+  it("refuses a non-web URL", async () => {
+    const api = recordingApi();
+    const result = await capability("read_web_page").run(context(api), {
+      sandboxId: "bx_1",
+      url: "file:///etc/passwd",
+    });
+    expect(result.isError).toBeTruthy();
+    expect(api.calls).toHaveLength(0);
+  });
+});
+
+describe(instructionsFor, () => {
+  it("lists the common tools with their types in code mode only", () => {
+    const code = instructionsFor("code", allCapabilities());
+    expect(code).toContain(
+      "- run_command({ sandboxId: string; command: string;"
+    );
+    expect(code).toContain(
+      "=> { success: boolean; exitCode: number | null; stdout: string;"
+    );
+    expect(instructionsFor("tools", allCapabilities())).not.toContain(
+      "Common tools"
+    );
   });
 });
 

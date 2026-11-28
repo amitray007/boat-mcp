@@ -20,7 +20,9 @@ const CUSTOM_FORMATS = new Set(["uint32", "uint64", "double"]);
 
 /**
  * Driver tools worth offering a model, with a plain hint that helps search and the model pick
- * the right one. The rest are driver administration or deprecated.
+ * the right one. The rest are driver administration or deprecated. The browser_* tools are left
+ * out: they need an accessibility bus and a consent grant that boat sandboxes do not have, so
+ * they always refuse. read_web_page and the desktop tools cover the browser instead.
  */
 const OFFERED: Readonly<Record<string, string>> = {
   get_desktop_state: "Take a screenshot of the whole screen.",
@@ -49,16 +51,6 @@ const OFFERED: Readonly<Record<string, string>> = {
   set_value: "",
   clipboard_read: "Read the clipboard.",
   clipboard_write: "Write to the clipboard.",
-  get_browser_state:
-    "Read the browser: tabs, page content, and clickable elements.",
-  browser_prepare: "",
-  browser_navigate: "Open a URL in the browser.",
-  browser_click: "Click an element on a web page.",
-  browser_type: "Type into a field on a web page.",
-  browser_pointer: "",
-  browser_dialog: "",
-  browser_download: "",
-  browser_set_input_files: "",
   start_recording: "Start recording the desktop actions.",
   stop_recording: "",
   get_recording_state: "",
@@ -70,6 +62,9 @@ interface DriverTool {
   inputSchema: Record<string, unknown>;
   annotations?: Capability["annotations"];
 }
+
+const DRIVER_RESULT =
+  "The desktop driver's JSON result. Screenshots arrive as images; in execute_code each is { image: n, mimeType }.";
 
 const SANDBOX_ID = {
   type: "string",
@@ -88,6 +83,7 @@ export function computerCapabilities(): Capability[] {
       inputSchema: withSandboxId(
         cleanSchema(tool.inputSchema) as Record<string, unknown>
       ),
+      returns: DRIVER_RESULT,
       annotations: { ...tool.annotations, openWorldHint: true },
       run: ({ api }, input) => {
         const { sandboxId, ...args } = input;
@@ -101,7 +97,7 @@ export function computerCapabilities(): Capability[] {
  * text, clipboard contents, and screenshots never appear in the command line or output that boat
  * keeps in the sandbox's command history.
  */
-async function callDriver(
+export async function callDriver(
   api: BoatApi,
   sandboxId: string,
   tool: string,

@@ -3,7 +3,8 @@
 import { startClient } from "./lib/stdio-client.ts";
 
 const EXPECTED: Record<string, string[] | number> = {
-  tools: 75,
+  // The defaults plus push_folder, which stdio offers when started inside a project folder.
+  tools: 77,
   search: ["search_tools", "call_tool"],
   code: ["search_tools", "execute_code"],
 };

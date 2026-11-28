@@ -1,8 +1,10 @@
+import { homedir } from "node:os";
+
 import { DEFAULT_TOOLSETS, TOOLSETS } from "./capabilities/catalog.ts";
 import type { Toolset } from "./capabilities/catalog.ts";
 import type { Selection } from "./capabilities/index.ts";
-import { MODES } from "./server.ts";
-import type { Mode } from "./server.ts";
+import { MODES } from "./modes/mode.ts";
+import type { Mode } from "./modes/mode.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -15,6 +17,8 @@ export interface Presentation {
 export interface StdioConfig extends Presentation {
   apiUrl: string;
   apiKey: string;
+  /** Folder push_folder may copy from, or undefined to leave push_folder off. */
+  localRoot: string | undefined;
 }
 
 export interface HttpConfig extends Presentation {
@@ -64,7 +68,21 @@ export function loadStdioConfig(env: Env): StdioConfig {
       "BOAT_API_KEY",
       "a boat API key (boat api-key create, or the dashboard)"
     ),
+    localRoot: localRoot(env),
   };
+}
+
+/**
+ * BOAT_MCP_LOCAL_ROOT, or the folder the client started the server in. A client that starts it
+ * in / or the home folder (some desktop apps do) gets no push_folder unless the variable is set,
+ * so a prompt cannot reach the whole disk.
+ */
+function localRoot(env: Env): string | undefined {
+  if (env.BOAT_MCP_LOCAL_ROOT) {
+    return env.BOAT_MCP_LOCAL_ROOT;
+  }
+  const cwd = process.cwd();
+  return cwd === "/" || cwd === homedir() ? undefined : cwd;
 }
 
 export function loadHttpConfig(env: Env): HttpConfig {

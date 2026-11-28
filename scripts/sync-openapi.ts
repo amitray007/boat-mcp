@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dereference } from "@apidevtools/json-schema-ref-parser";
 import { parse } from "yaml";
 
+import { RESULT_TYPE, typeText } from "../src/modes/signature.ts";
 import type {
   JsonObjectSchema,
   Operation,
@@ -44,7 +45,10 @@ interface OpenApiOperation {
     required?: boolean;
     content?: Record<string, { schema?: JsonSchema }>;
   };
-  responses: Record<string, { content?: Record<string, unknown> }>;
+  responses: Record<
+    string,
+    { content?: Record<string, { schema?: JsonSchema } | undefined> }
+  >;
   "x-hidden"?: boolean;
 }
 
@@ -108,6 +112,7 @@ function describeOperation(
     inputSchema: buildInputSchema(inputs),
     request: buildRequestShape(inputs),
     responseTypes: successContentTypes(operation),
+    returns: successType(operation),
   };
 }
 
@@ -182,6 +187,14 @@ function successContentTypes(operation: OpenApiOperation): string[] {
   return Object.entries(operation.responses)
     .filter(([status]) => status.startsWith("2"))
     .flatMap(([, response]) => Object.keys(response.content ?? {}));
+}
+
+function successType(operation: OpenApiOperation): string {
+  const schema = Object.entries(operation.responses)
+    .filter(([status]) => status.startsWith("2"))
+    .map(([, response]) => response.content?.["application/json"]?.schema)
+    .find(Boolean);
+  return schema ? typeText(schema, RESULT_TYPE) : "";
 }
 
 function render(entries: Operation[], version: string): string {

@@ -6,6 +6,7 @@ import { TOOLSETS } from "../capabilities/catalog.ts";
 import { errorResult, jsonResult } from "../capabilities/result.ts";
 import type { Capability } from "../capabilities/types.ts";
 import { toRunContext } from "./context.ts";
+import { INPUT_TYPE, typeText } from "./signature.ts";
 import { resolveCall } from "./validate.ts";
 
 const DEFAULT_RESULTS = 8;
@@ -61,7 +62,7 @@ export function registerSearchTool(
     "search_tools",
     {
       title: "Search boat tools",
-      description: `Find the boat tools that fit a task. Returns each tool's name, description, and input schema. ${usage}`,
+      description: `Find the boat tools that fit a task. Returns each tool's name, description, input type, and result type. ${usage}`,
       inputSchema: SEARCH_INPUT,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -72,16 +73,28 @@ export function registerSearchTool(
           query,
           toolset,
           limit ?? DEFAULT_RESULTS
-        ).map((capability) => ({
-          name: capability.name,
-          toolset: capability.toolset,
-          description: capability.description,
-          inputSchema: capability.inputSchema,
-          readOnly: capability.annotations.readOnlyHint === true,
-          destructive: capability.annotations.destructiveHint === true,
-        }))
+        ).map(searchResult)
       )
   );
+}
+
+const MAX_DESCRIPTION = 600;
+
+/** What search_tools says about one tool: its input and result as short types, not schemas. */
+function searchResult(capability: Capability): Record<string, unknown> {
+  const { description } = capability;
+  return {
+    name: capability.name,
+    toolset: capability.toolset,
+    description:
+      description.length > MAX_DESCRIPTION
+        ? `${description.slice(0, MAX_DESCRIPTION)}...`
+        : description,
+    input: typeText(capability.inputSchema, INPUT_TYPE),
+    returns: capability.returns,
+    readOnly: capability.annotations.readOnlyHint === true || undefined,
+    destructive: capability.annotations.destructiveHint === true || undefined,
+  };
 }
 
 /** Search mode: search_tools to find a tool, call_tool to run it. */

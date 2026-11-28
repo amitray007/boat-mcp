@@ -19,6 +19,8 @@ export interface Capability {
   toolset: Toolset;
   inputSchema: JsonObjectSchema;
   annotations: ToolAnnotations;
+  /** Short TypeScript-style type of the parsed result, shown by search_tools. */
+  returns?: string;
   /** ui:// resource that renders this capability's result in hosts that support MCP Apps. */
   uiResource?: string;
   run: (

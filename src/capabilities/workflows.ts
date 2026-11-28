@@ -7,6 +7,7 @@ import { operation } from "./api.ts";
 import { MANAGED_LABEL } from "./guards.ts";
 import { errorResult, jsonResult, toToolResult } from "./result.ts";
 import type { Capability, RunContext } from "./types.ts";
+import { readWebPage } from "./web.ts";
 
 export const DESKTOP_UI = "ui://boat-mcp/desktop.html";
 const POLL_INTERVAL_MS = 3000;
@@ -28,6 +29,7 @@ export function workflowCapabilities(): Capability[] {
     waitForAgent(),
     cleanupSandboxes(),
     showDesktop(),
+    readWebPage(),
   ];
 }
 
@@ -36,8 +38,10 @@ function runInFreshSandbox(): Capability {
     name: "run_in_fresh_sandbox",
     title: "Run in a fresh sandbox",
     description:
-      "Create a sandbox, write the given files, run one shell command, and delete the sandbox, like `boat run`. Returns the command's exit code and output. Pass keep: true to keep the sandbox for more work.",
+      "Create a sandbox, write the given files, run one shell command, and delete the sandbox, like `boat run`. Returns the command's exit code, output, and machine time and cost. Pass keep: true to keep the sandbox for more work.",
     toolset: "workflows",
+    returns:
+      "{ exitCode: number | null; stdout: string; stderr: string; cost?: { seconds: number; dollars: number } /* estimated from run time */; sandboxId?: string /* only with keep: true */ }",
     inputSchema: {
       type: "object",
       properties: {
@@ -86,6 +90,7 @@ function runInFreshSandbox(): Capability {
       openWorldHint: true,
     },
     run: async ({ api, progress }, input) => {
+      const started = Date.now();
       await progress("Creating a sandbox");
       const created = await api.call(operation("create"), {
         type: input.type ?? "small",
@@ -96,7 +101,7 @@ function runInFreshSandbox(): Capability {
       if (!id) {
         return toToolResult(created);
       }
-      const result = await runCommandIn(api, id, input, progress);
+      const result = await runCommandIn(api, id, input, progress, started);
       return input.keep
         ? result
         : withDeletion(
@@ -112,7 +117,9 @@ async function runCommandIn(
   api: BoatApi,
   id: string,
   input: Record<string, unknown>,
-  progress: RunContext["progress"]
+  progress: RunContext["progress"],
+  /** When the run began, for the cost estimate. */
+  started: number
 ): Promise<CallToolResult> {
   const files = (input.files ?? []) as { path: string; content: string }[];
   const writes = await Promise.all(
@@ -138,11 +145,13 @@ async function runCommandIn(
     string,
     unknown
   >;
+  const usage = await api.call(operation("usage"), { sandboxId: id });
   return jsonResult({
     sandboxId: input.keep ? id : undefined,
     exitCode,
     stdout,
     stderr,
+    cost: costOf(usage, (Date.now() - started) / 1000),
   });
 }
 
@@ -151,8 +160,9 @@ function waitForCommand(): Capability {
     name: "wait_for_command",
     title: "Wait for a command",
     description:
-      "Wait for a command started with run_command and detached: true. Sends progress while it runs and returns its status and the end of its output once it exits or the wait ends.",
+      "Wait for a command started with run_command and detached: true. Sends progress while it runs and returns its status once it exits or the wait ends. Read its output with get_command_logs or the files it wrote.",
     toolset: "workflows",
+    returns: `${operation("commandStatus").returns.slice(0, -2)}; finished: boolean }`,
     inputSchema: {
       type: "object",
       properties: {
@@ -181,6 +191,7 @@ function waitForAgent(): Capability {
     description:
       "Wait for a prompt sent with prompt_agent to finish. Sends progress while the agent works and returns the prompt's final status, or its current status when the wait ends. Read the agent's messages with list_events.",
     toolset: "workflows",
+    returns: `${operation("promptRunStatus").returns.slice(0, -2)}; finished: boolean }`,
     inputSchema: {
       type: "object",
       properties: {
@@ -254,6 +265,8 @@ function cleanupSandboxes(): Capability {
     title: "Clean up sandboxes",
     description: `Stop or delete the sandboxes this connector created (label ${MANAGED_LABEL.key}=${MANAGED_LABEL.value}). Lists them first; nothing changes unless dryRun is false.`,
     toolset: "workflows",
+    returns:
+      '{ dryRun: true; sandboxes: { id: string; name: string; state: string }[] } | { action: "stop" | "delete"; outcomes: { id: string; ok: boolean }[] }',
     inputSchema: {
       type: "object",
       properties: {
@@ -354,6 +367,37 @@ async function currentUserId(
   return id ? { ok: true, id } : { ok: false, result };
 }
 
+/** Machine time and cost so far, from the sandbox usage response. */
+/**
+ * The run's cost, estimated the way `boat run` reports it: run time at the sandbox's rate. The
+ * usage endpoint's own totals lag by minutes, so only its rate fields are used.
+ */
+function costOf(
+  usage: ApiResult,
+  seconds: number
+): { seconds: number; dollars: number } | undefined {
+  if (!usage.ok || usage.body.kind !== "json") {
+    return undefined;
+  }
+  const { billingMultiplier, secondsPerDollar } = usage.body.value as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof billingMultiplier !== "number" ||
+    typeof secondsPerDollar !== "number" ||
+    secondsPerDollar <= 0
+  ) {
+    return undefined;
+  }
+  return {
+    seconds: Math.round(seconds),
+    dollars: Number(
+      ((seconds * billingMultiplier) / secondsPerDollar).toFixed(6)
+    ),
+  };
+}
+
 /** Adds a warning to a fresh-sandbox result when its sandbox could not be deleted. */
 function withDeletion(
   result: CallToolResult,
@@ -383,6 +427,7 @@ function showDesktop(): Capability {
     description:
       "Show the sandbox's live desktop. Hosts that support MCP Apps render it inline; others get the URL. The URL must be opened within 10 minutes, and anyone with it can view the desktop.",
     toolset: "workflows",
+    returns: "{ desktopUrl: string; sandboxId: string }",
     uiResource: DESKTOP_UI,
     inputSchema: {
       type: "object",
@@ -406,7 +451,15 @@ function showDesktop(): Capability {
         };
         if (desktopUrl) {
           return {
-            content: [{ type: "text", text: `Live desktop: ${desktopUrl}` }],
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  desktopUrl,
+                  sandboxId: input.sandboxId,
+                }),
+              },
+            ],
             structuredContent: { desktopUrl, sandboxId: input.sandboxId },
           };
         }

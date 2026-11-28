@@ -5,6 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { createBoatApi } from "./boat-api.ts";
 import { allCapabilities } from "./capabilities/index.ts";
+import { localCapabilities } from "./capabilities/local.ts";
 import { loadHttpConfig, loadStdioConfig } from "./config.ts";
 import { serveHttp } from "./http/serve.ts";
 import { createServer } from "./server.ts";
@@ -49,7 +50,9 @@ async function serveStdio(): Promise<void> {
   });
   await createServer({
     api,
-    capabilities: allCapabilities(),
+    capabilities: config.localRoot
+      ? [...allCapabilities(), ...localCapabilities(config.localRoot)]
+      : allCapabilities(),
     mode: config.mode,
     selection: config.selection,
     version,

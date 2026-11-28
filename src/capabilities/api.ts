@@ -19,6 +19,7 @@ export function apiCapabilities(): Capability[] {
         description: describe(op),
         toolset: entry.toolset,
         inputSchema: op.inputSchema,
+        ...(op.returns ? { returns: op.returns } : {}),
         annotations: annotate(op),
         run: async ({ api }, input) => toToolResult(await api.call(op, input)),
       },
