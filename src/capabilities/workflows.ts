@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import type { CallToolResult } from "@modelcontextprotocol/server";
 
 import type { ApiResult, BoatApi } from "../boat-api.ts";
@@ -273,11 +275,13 @@ function cleanupSandboxes(): Capability {
       openWorldHint: true,
     },
     run: async ({ api }, input) => {
-      const owner = await currentUserId(api);
+      const [owner, listed] = await Promise.all([
+        currentUserId(api),
+        listManaged(api),
+      ]);
       if (!owner.ok) {
         return toToolResult(owner.result);
       }
-      const listed = await listManaged(api);
       if (!listed.ok) {
         return toToolResult(listed.result);
       }
@@ -408,7 +412,7 @@ function showDesktop(): Capability {
         }
         return attempt >= DESKTOP_ATTEMPTS
           ? errorResult(
-              "The desktop did not start in 30 seconds. Try show_desktop again."
+              `The desktop did not start in ${(DESKTOP_ATTEMPTS * POLL_INTERVAL_MS) / 1000} seconds. Try show_desktop again.`
             )
           : "The desktop is starting";
       }),
@@ -422,12 +426,11 @@ function sandboxIdOf(result: ApiResult): string | undefined {
   return (result.body.value as { sandbox?: { id?: string } }).sandbox?.id;
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<undefined> {
-  const { promise, resolve } = Promise.withResolvers<undefined>();
-  const timer = setTimeout(() => resolve(undefined), ms);
-  signal.addEventListener("abort", () => {
-    clearTimeout(timer);
-    resolve(undefined);
-  });
-  return promise;
+/** Waits, or returns early when the request is cancelled. */
+async function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  try {
+    await delay(ms, undefined, { signal });
+  } catch {
+    // Cancelled: the caller checks the signal.
+  }
 }

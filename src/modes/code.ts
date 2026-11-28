@@ -12,7 +12,7 @@ import { toRunContext } from "./context.ts";
 import { runScript } from "./script-runner.ts";
 import type { ScriptLimits } from "./script-runner.ts";
 import { registerSearchTool } from "./search.ts";
-import { inputProblems } from "./validate.ts";
+import { resolveCall } from "./validate.ts";
 
 const LIMITS: ScriptLimits = {
   timeoutMs: 280_000,
@@ -76,8 +76,7 @@ export function registerCodeMode(
       const images: ContentBlock[] = [];
       const outcome = await runScript(
         code,
-        (name, args) =>
-          callFromScript(byName.get(name), name, args, context, images),
+        (name, args) => callFromScript(byName, name, args, context, images),
         LIMITS
       );
       const summary = {
@@ -94,21 +93,18 @@ export function registerCodeMode(
 }
 
 async function callFromScript(
-  capability: Capability | undefined,
+  byName: ReadonlyMap<string, Capability>,
   name: string,
   args: unknown,
   context: RunContext,
   images: ContentBlock[]
 ): Promise<unknown> {
-  if (!capability) {
-    throw new Error(`No tool named ${name}. Use search_tools to find one.`);
-  }
-  const problems = await inputProblems(capability, args);
-  if (problems) {
-    throw new Error(`Invalid arguments for ${name}: ${problems}`);
+  const found = await resolveCall(byName, name, args);
+  if ("problem" in found) {
+    throw new Error(found.problem);
   }
   return resultValue(
-    await capability.run(context, args as Record<string, unknown>),
+    await found.capability.run(context, args as Record<string, unknown>),
     images
   );
 }

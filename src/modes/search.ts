@@ -6,7 +6,7 @@ import { TOOLSETS } from "../capabilities/catalog.ts";
 import { errorResult, jsonResult } from "../capabilities/result.ts";
 import type { Capability } from "../capabilities/types.ts";
 import { toRunContext } from "./context.ts";
-import { inputProblems } from "./validate.ts";
+import { resolveCall } from "./validate.ts";
 
 const DEFAULT_RESULTS = 8;
 
@@ -108,17 +108,11 @@ export function registerSearchMode(
       },
     },
     async ({ name, arguments: args = {} }, ctx) => {
-      const capability = byName.get(name);
-      if (!capability) {
-        return errorResult(
-          `No tool named ${name}. Use search_tools to find one.`
-        );
+      const found = await resolveCall(byName, name, args);
+      if ("problem" in found) {
+        return errorResult(found.problem);
       }
-      const problems = await inputProblems(capability, args);
-      if (problems) {
-        return errorResult(`Invalid arguments for ${name}: ${problems}`);
-      }
-      return capability.run(toRunContext(api, ctx), args);
+      return found.capability.run(toRunContext(api, ctx), args);
     }
   );
 }

@@ -9,7 +9,7 @@ Commits and PR titles are Conventional Commits. Never publish to npm by hand.
 ## Invariants
 
 - `src/generated/operations.ts` comes from `openapi/boat-v1.yaml` through `pnpm sync-openapi` (`--fetch` refreshes the snapshot first). Never edit it by hand.
-- Every public operation has a tool in `src/tools/catalog.ts` or an entry with a reason in `EXCLUDED`. `test/tools.test.ts` fails when the API gains an operation with neither.
+- Every public operation has a tool in `src/capabilities/catalog.ts` or an entry with a reason in `EXCLUDED`. `test/catalog.test.ts` fails when the API gains an operation with neither.
 - API tools are data: a catalog entry plus the generated operation. Add a workflow capability only when one API operation cannot do the job. Every capability must work in all three modes.
 - Code mode runs model-written JavaScript. Keep it in QuickJS with only the `tools` bridge and `console`; never give scripts host, network, or file access.
 - Never log or return tokens or request headers. The HTTP mode keeps only token hashes, in memory, for the verifier's cache window.

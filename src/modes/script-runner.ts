@@ -80,7 +80,7 @@ export async function runScript(
     stopped: Promise.withResolvers<never>(),
   };
   // The race in evaluate may finish first; this keeps a later stop from being an unhandled rejection.
-  session.stopped.promise.catch(ignore);
+  session.stopped.promise.catch(handledElsewhere);
   const deadline = Date.now() + limits.timeoutMs;
   runtime.setInterruptHandler(() => shouldStop(session, deadline));
   const timer = setTimeout(
@@ -268,8 +268,9 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function ignore(): void {
-  // Intentionally empty: see the comment where it is used.
+/** Swallows a rejection that is handled elsewhere. */
+function handledElsewhere(): void {
+  // Nothing to do: evaluate has already returned or is racing this promise.
 }
 
 /** settleFromHost catches the host's errors itself, so anything here is a bug worth logging. */
