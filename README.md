@@ -7,8 +7,6 @@ MCP server for [boat.dev](https://boat.dev). Your AI client can create sandboxes
 
 ## Quick start
 
-> Not on npm yet. Until the first release, build from source and use `node /path/to/boat-mcp/dist/cli.js` in place of `npx -y boat-mcp`.
-
 Create an API key with the actions you want to allow:
 
 ```sh
