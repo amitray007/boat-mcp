@@ -22,16 +22,6 @@ export const TOOLSETS = [
 export type Toolset = (typeof TOOLSETS)[number];
 
 /** What a client loads when it names no toolsets: everyday sandbox work. */
-export const DEFAULT_TOOLSETS: readonly Toolset[] = [
-  "workflows",
-  "sandboxes",
-  "commands",
-  "files",
-  "agents",
-  "snapshots",
-  "account",
-];
-
 interface CatalogEntry {
   name: string;
   toolset: Toolset;

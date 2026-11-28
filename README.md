@@ -55,25 +55,25 @@ Set `BOAT_MCP_MODE`, or add `?mode=` to the hosted URL.
 
 ## Toolsets
 
-In `tools` mode, the defaults load 77 tools. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a comma list, or `all`.
+Every toolset is on by default. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a comma list to offer fewer. In `tools` mode that also saves tokens, and some clients cap how many tools they accept.
 
-| Toolset | Tools | Default |  |
-| --- | --: | :-: | --- |
-| `workflows` | 7 | yes | Delegate a task to a coding agent, run in a fresh sandbox, wait for long jobs, clean up, read a web page, live desktop view |
-| `sandboxes` | 17 | yes |  |
-| `commands` | 7 | yes |  |
-| `files` | 13 | yes |  |
-| `agents` | 6 | yes |  |
-| `snapshots` | 14 | yes |  |
-| `account` | 13 | yes |  |
-| `computer` | 29 |  | Screenshots, clicks, typing, apps, and windows on the sandbox desktop |
-| `environments` | 11 |  |  |
-| `network` | 2 |  |  |
-| `credentials` | 17 |  |  |
-| `ci` | 5 |  |  |
-| `webhooks` | 6 |  |  |
-| `telemetry` | 3 |  |  |
-| `api_keys` | 5 |  |  |
+| Toolset | Tools |  |
+| --- | --: | --- |
+| `workflows` | 7 | Delegate a task to a coding agent, run in a fresh sandbox, wait for long jobs, clean up, read a web page, live desktop view |
+| `sandboxes` | 17 |  |
+| `commands` | 7 |  |
+| `files` | 13 |  |
+| `agents` | 6 |  |
+| `snapshots` | 14 |  |
+| `account` | 13 |  |
+| `computer` | 29 | Screenshots, clicks, typing, apps, and windows on the sandbox desktop |
+| `environments` | 11 |  |
+| `network` | 2 |  |
+| `credentials` | 17 |  |
+| `ci` | 5 |  |
+| `webhooks` | 6 |  |
+| `telemetry` | 3 |  |
+| `api_keys` | 5 |  |
 
 In clients that show MCP Apps (Claude, ChatGPT, VS Code, Goose), `show_desktop` opens the live desktop in the chat, with buttons to pop it out, go full screen, share a screenshot with the model, or stop the sandbox.
 
@@ -94,7 +94,7 @@ The server is an OAuth resource server. Clients discover boat.dev as the authori
 | --- | --- | --- |
 | `BOAT_MCP_PUBLIC_URL` | required | Public URL of the MCP endpoint |
 | `PORT` | `3000` |  |
-| `BOAT_MCP_TOOLSETS` | defaults |  |
+| `BOAT_MCP_TOOLSETS` | all |  |
 | `BOAT_MCP_SCOPES` | everyday sandbox set | Scopes clients request at sign-in |
 | `BOAT_OAUTH_ISSUER` | `https://boat.dev` |  |
 | `BOAT_API_URL` | `https://boat.dev/api/v1` |  |

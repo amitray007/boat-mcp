@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 
-import { DEFAULT_TOOLSETS, TOOLSETS } from "./capabilities/catalog.ts";
+import { TOOLSETS } from "./capabilities/catalog.ts";
 import type { Toolset } from "./capabilities/catalog.ts";
 import type { Selection } from "./capabilities/index.ts";
 import { MODES } from "./modes/mode.ts";
@@ -146,7 +146,7 @@ function loadPresentation(env: Env): Presentation {
   return {
     mode: parseMode(env.BOAT_MCP_MODE ?? "code"),
     selection: {
-      toolsets: configured ?? DEFAULT_TOOLSETS,
+      toolsets: configured ?? TOOLSETS,
       allowed: configured ?? TOOLSETS,
       readOnly: env.BOAT_MCP_READ_ONLY === "true",
     },
@@ -162,14 +162,14 @@ function parseMode(value: string): Mode {
   return value as Mode;
 }
 
-/** A comma list of toolset names, or "all". Empty means the defaults. */
+/** A comma list of toolset names, or "all". Empty means all. */
 function parseToolsets(value: string): readonly Toolset[] {
   const names = value
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
   if (names.length === 0) {
-    return DEFAULT_TOOLSETS;
+    return TOOLSETS;
   }
   if (names.includes("all")) {
     return TOOLSETS;
