@@ -15,6 +15,12 @@ A sandbox is a full Ubuntu 24.04 VM with sudo, Python 3, Node 24, Docker, git, a
 | Several steps on one machine | `create_sandbox({ type: "small", name })`, then `run_command`, then `delete_sandbox` or `stop_sandbox` |
 | Reuse a machine the user already has | `list_sandboxes()` and pick by name. A stopped sandbox needs `resume_sandbox` first. |
 
+A download-and-analyze job fits one call: `run_in_fresh_sandbox({ command: "curl -sSL https://example.com/data.csv -o data.csv && python3 analyze.py", files: [{ path: "analyze.py", content: "..." }] })`.
+
+`create_sandbox` returns while the machine starts (`status: "provisioning"`). Commands and files work right away. The desktop takes up to a minute longer; `get_sandbox` shows `desktopAvailable: true` when it is ready, and the browser tools wait for it on their own.
+
+A new sandbox stops itself after `ttlSeconds` (default 3600, one hour). Pass a longer `ttlSeconds` when the user needs it longer, such as for a shared link.
+
 Use `small` unless the task needs more. `large`, `xlarge`, and creating several sandboxes need `confirm: true`, which you send only after the user agrees to the cost.
 
 ## Commands
@@ -36,13 +42,13 @@ Use `small` unless the task needs more. `large`, `xlarge`, and creating several 
 
 1. Start the server with `run_command({ sandboxId, command: "cd /home/user/site && python3 -m http.server 8080", detached: true })`. A detached command keeps running; do not add `&` or `nohup`.
 2. Check it from inside: `run_command({ sandboxId, command: "curl -s -o /dev/null -w '%{http_code}' localhost:8080/" })` should print 200. If the port is taken (`Address already in use`), pick another one.
-3. Call `host_port({ sandboxId, port: 8080 })`. It returns a stable HTTPS URL to give the user.
+3. Call `host_port({ sandboxId, port: 8080 })`. It returns a stable HTTPS URL to give the user. The link works while the sandbox runs, so tell the user when the sandbox stops (its `ttlSeconds`), and leave the sandbox running.
 
 The URL carries a `_token` that signs the browser in with a cookie, then redirects; it works in a browser, but `curl` needs `-L -c /tmp/c -b /tmp/c` to follow it. Pass `public: true` for a URL without a token, and ask the user before making a port public.
 
 ## Finish cleanly
 
-- `delete_sandbox` removes the machine and its disk. `stop_sandbox` keeps the disk for 14 days and stops billing; `resume_sandbox` brings it back.
+- `delete_sandbox` removes the machine and its disk. It answers right away with a pending status while boat finishes in the background; that is normal. `stop_sandbox` keeps the disk for 14 days and stops billing; `resume_sandbox` brings it back.
 - When the task is done, ask whether to keep the sandbox. Delete it if the user does not need it.
 - `cleanup_sandboxes({ dryRun: true })` lists the sandboxes this connector created, so you can stop or delete leftovers.
 

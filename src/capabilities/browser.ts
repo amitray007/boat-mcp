@@ -66,6 +66,18 @@ const POINT = {
 
 const PAGE_RESULT =
   '{ url: string; title: string; elements: string /* one line per element: [ref] role "name" */; text: string; textTruncated: boolean }';
+const PAGE_OPTIONS = {
+  find: {
+    type: "string",
+    description: "Only list elements whose line contains this text.",
+  },
+  maxText: {
+    type: "integer",
+    description:
+      "Characters of page text to return. Default: 3000. Use 0 when you only need the elements.",
+  },
+};
+
 const ACTION_RESULT = "{ url: string; title: string; navigated: boolean }";
 
 interface BrowserTool {
@@ -90,6 +102,7 @@ const TOOLS: BrowserTool[] = [
         type: "boolean",
         description: "Open it in a new tab instead of the current one.",
       },
+      ...PAGE_OPTIONS,
     },
     required: ["url"],
     returns: PAGE_RESULT,
@@ -99,16 +112,7 @@ const TOOLS: BrowserTool[] = [
     title: "Read the current page",
     description:
       "Return the current page's text and its clickable and typeable elements with refs. Take a new snapshot after the page changes; old refs may no longer exist.",
-    properties: {
-      find: {
-        type: "string",
-        description: "Only list elements whose line contains this text.",
-      },
-      maxText: {
-        type: "integer",
-        description: "Characters of page text to return. Default: 3000.",
-      },
-    },
+    properties: PAGE_OPTIONS,
     returns: PAGE_RESULT,
     readOnly: true,
   },
@@ -322,7 +326,8 @@ async function startChrome(
 ): Promise<CallToolResult | undefined> {
   const launched = await api.call(operation("command"), {
     sandboxId,
-    command: `export DISPLAY=\${DISPLAY:-:0}; exec ${CHROME}`,
+    // A new sandbox's desktop can take a minute to come up; wait for its X server first.
+    command: `for i in $(seq 1 240); do [ -S /tmp/.X11-unix/X0 ] && break; sleep 0.25; done; export DISPLAY=\${DISPLAY:-:0}; exec ${CHROME}`,
     detached: true,
   });
   if (!launched.ok) {
@@ -331,8 +336,8 @@ async function startChrome(
   const ready = await api.call(operation("command"), {
     sandboxId,
     command:
-      "for i in $(seq 1 40); do curl -sf http://127.0.0.1:9222/json/version > /dev/null && exit 0; sleep 0.25; done; exit 1",
-    timeoutSeconds: 30,
+      "for i in $(seq 1 360); do curl -sf http://127.0.0.1:9222/json/version > /dev/null && exit 0; sleep 0.25; done; exit 1",
+    timeoutSeconds: 120,
   });
   if (!ready.ok) {
     return toToolResult(ready);

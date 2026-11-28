@@ -73,6 +73,12 @@ interface DriverTool {
   annotations?: Capability["annotations"];
 }
 
+/** Tools whose driver description no longer matches what the server does. */
+const DESCRIPTIONS: Readonly<Record<string, string>> = {
+  get_desktop_state:
+    "On the sandbox desktop: take a screenshot of the whole screen. Returns a JPEG 1280 pixels wide and the screen's real size. Pass x, y in the image's pixels with scope: \"desktop\" to click or type there; the server scales them to the screen. To save a screenshot as a file in the sandbox, run `DISPLAY=:0 import -window root /home/user/screen.png` with run_command.",
+};
+
 const DRIVER_RESULT =
   "The desktop driver's JSON result. Screenshots arrive as images; in run_boat_code each is { image: n, mimeType }.";
 
@@ -88,7 +94,9 @@ export function computerCapabilities(): Capability[] {
     .map((tool) => ({
       name: `desktop_${tool.name}`,
       title: OFFERED[tool.name] || tool.name.replaceAll("_", " "),
-      description: `On the sandbox desktop: ${tool.description}`,
+      description:
+        DESCRIPTIONS[tool.name] ??
+        `On the sandbox desktop: ${tool.description}`,
       toolset: "computer",
       inputSchema: withSandboxId(
         cleanSchema(tool.inputSchema) as Record<string, unknown>
