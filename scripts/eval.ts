@@ -42,8 +42,8 @@ interface Task {
 
 /** The tools each mode exposes, for --allowedTools. */
 const ALLOWED: Readonly<Record<string, string>> = {
-  code: "mcp__boat__search_tools,mcp__boat__execute_code",
-  search: "mcp__boat__search_tools,mcp__boat__call_tool",
+  code: "mcp__boat__search_boat_tools,mcp__boat__run_boat_code",
+  search: "mcp__boat__search_boat_tools,mcp__boat__call_boat_tool",
   tools: "mcp__boat__*",
 };
 

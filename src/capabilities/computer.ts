@@ -66,7 +66,7 @@ interface DriverTool {
 }
 
 const DRIVER_RESULT =
-  "The desktop driver's JSON result. Screenshots arrive as images; in execute_code each is { image: n, mimeType }.";
+  "The desktop driver's JSON result. Screenshots arrive as images; in run_boat_code each is { image: n, mimeType }.";
 
 const SANDBOX_ID = {
   type: "string",
