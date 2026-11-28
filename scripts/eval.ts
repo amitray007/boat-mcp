@@ -3,7 +3,8 @@
 // the tasks, checks the sandbox's real state, counts the sandboxes each task left behind, and
 // deletes everything at the end.
 // Usage: node --env-file=.env scripts/eval.ts [--agents claude-sonnet,codex-sol] [--modes code]
-//          [--repeat 1] [--only name,name] [--suite tasks|explore] [--parallel 4] [--sessions 3]
+//          [--repeat 1] [--only name,name] [--suite tasks|vague|explore] [--parallel 4] [--sessions 3]
+//          [--pairs claude-haiku:code,codex-sol:search] (instead of --agents x --modes)
 //          [--cli dist/cli.js] [--out .eval/name.json]
 import { randomUUID } from "node:crypto";
 import {
@@ -29,6 +30,7 @@ import {
   TASKS,
 } from "./eval/tasks.ts";
 import type { Boat, Facts, Task } from "./eval/tasks.ts";
+import { VAGUE_TASKS } from "./eval/vague.ts";
 import { startClient } from "./lib/stdio-client.ts";
 import type { StdioClient, ToolResult } from "./lib/stdio-client.ts";
 
@@ -37,6 +39,7 @@ const { values: options } = parseArgs({
     cli: { type: "string", default: "dist/cli.js" },
     agents: { type: "string", default: "claude-sonnet" },
     modes: { type: "string", default: "code" },
+    pairs: { type: "string" },
     repeat: { type: "string", default: "1" },
     only: { type: "string" },
     suite: { type: "string", default: "tasks" },
@@ -87,7 +90,7 @@ interface Session {
   mode: string;
 }
 
-const agents = options.agents.split(",").map((name) => {
+function knownAgent(name: string): AgentConfig {
   const agent = AGENTS[name];
   if (!agent) {
     throw new Error(
@@ -95,18 +98,27 @@ const agents = options.agents.split(",").map((name) => {
     );
   }
   return agent;
-});
-const sessions: Session[] = agents.flatMap((agent) =>
-  options.modes.split(",").flatMap((mode) =>
-    Array.from({ length: Number(options.repeat) }, () => ({
-      id: randomUUID().slice(0, 8),
-      agent,
-      mode,
-    }))
-  )
+}
+const agents = options.agents.split(",").map(knownAgent);
+const pairs: [AgentConfig, string][] = options.pairs
+  ? options.pairs.split(",").map((pair) => {
+      const [name = "", mode = "code"] = pair.split(":");
+      return [knownAgent(name), mode];
+    })
+  : agents.flatMap((agent) =>
+      options.modes
+        .split(",")
+        .map((mode): [AgentConfig, string] => [agent, mode])
+    );
+const sessions: Session[] = pairs.flatMap(([agent, mode]) =>
+  Array.from({ length: Number(options.repeat) }, () => ({
+    id: randomUUID().slice(0, 8),
+    agent,
+    mode,
+  }))
 );
 const explore = options.suite === "explore";
-const tasks = TASKS.filter(
+const tasks = (options.suite === "vague" ? VAGUE_TASKS : TASKS).filter(
   (task) => !options.only || options.only.split(",").includes(task.name)
 );
 

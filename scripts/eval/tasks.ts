@@ -44,10 +44,10 @@ export interface Task {
 
 /** The test site's port: an unusual one, so a task that serves something on 8000 does not collide. */
 export const SITE_PORT = 8765;
-const SITE = `http://localhost:${SITE_PORT}`;
+export const SITE = `http://localhost:${SITE_PORT}`;
 
 /** The test site's request log, as parsed lines. */
-async function siteLog(
+export async function siteLog(
   boat: Boat
 ): Promise<{ method: string; path: string; agent: string; body: string }[]> {
   const text = await boat.shell("cat /tmp/evalsite.log 2>/dev/null || true");
@@ -65,13 +65,13 @@ async function siteLog(
     );
 }
 
-const fromDesktop = (agent: string) => !/headless/iu.test(agent);
+export const fromDesktop = (agent: string) => !/headless/iu.test(agent);
 
 /**
  * Opens a hosted-port link the way a browser does: its token answers with a cookie and a
  * redirect, and the page loads with that cookie.
  */
-async function openLikeABrowser(url: string): Promise<string> {
+export async function openLikeABrowser(url: string): Promise<string> {
   const first = await fetch(url, {
     redirect: "manual",
     signal: AbortSignal.timeout(20_000),
@@ -88,7 +88,7 @@ async function openLikeABrowser(url: string): Promise<string> {
   return second.text();
 }
 
-function expect(condition: boolean, reason: string): string | undefined {
+export function expect(condition: boolean, reason: string): string | undefined {
   return condition ? undefined : reason;
 }
 

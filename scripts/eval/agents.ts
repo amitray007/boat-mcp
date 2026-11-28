@@ -124,6 +124,8 @@ async function runClaude(
 
 interface Block {
   type?: string;
+  id?: string;
+  tool_use_id?: string;
   name?: string;
   input?: unknown;
   content?: unknown;
@@ -143,30 +145,46 @@ function recordResult(call: ToolCall | undefined, item: Block): void {
   }
 }
 
+function toolUse(name: string, input: unknown): ToolCall {
+  return {
+    tool: name.replace(/^mcp__boat__/u, ""),
+    input: JSON.stringify(input).slice(0, 2000),
+    resultBytes: 0,
+    images: 0,
+    isError: false,
+  };
+}
+
+/** Records the tool uses and results of one stream event. */
+function collectCalls(
+  event: Record<string, unknown>,
+  calls: ToolCall[],
+  byId: Map<string, ToolCall>
+): void {
+  const content = (event.message as { content?: unknown } | undefined)?.content;
+  for (const item of (Array.isArray(content) ? content : []) as Block[]) {
+    if (event.type === "assistant" && item.type === "tool_use" && item.name) {
+      const call = toolUse(item.name, item.input);
+      calls.push(call);
+      byId.set(item.id ?? "", call);
+    } else if (event.type === "user" && item.type === "tool_result") {
+      recordResult(byId.get(item.tool_use_id ?? "") ?? calls.at(-1), item);
+    }
+  }
+}
+
 function claudeTranscript(
   events: Record<string, unknown>[]
 ): Omit<Transcript, "timedOut"> {
   const calls: ToolCall[] = [];
+  // Parallel tool calls come back as several results after several uses; match them by id.
+  const byId = new Map<string, ToolCall>();
   let result: Record<string, unknown> = {};
   for (const event of events) {
     if (event.type === "result") {
       result = event;
     }
-    const content = (event.message as { content?: unknown } | undefined)
-      ?.content;
-    for (const item of (Array.isArray(content) ? content : []) as Block[]) {
-      if (event.type === "assistant" && item.type === "tool_use" && item.name) {
-        calls.push({
-          tool: item.name.replace(/^mcp__boat__/u, ""),
-          input: JSON.stringify(item.input).slice(0, 2000),
-          resultBytes: 0,
-          images: 0,
-          isError: false,
-        });
-      } else if (event.type === "user" && item.type === "tool_result") {
-        recordResult(calls.at(-1), item);
-      }
-    }
+    collectCalls(event, calls, byId);
   }
   const usage = (result.usage ?? {}) as Record<string, number>;
   return {

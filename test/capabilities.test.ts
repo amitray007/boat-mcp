@@ -500,3 +500,61 @@ describe("run_command hints", () => {
     ]);
   });
 });
+
+function listed(ids: string[]): ApiResult {
+  return {
+    ok: true,
+    status: 200,
+    body: {
+      kind: "json",
+      value: { sandboxes: ids.map((id) => ({ id, state: "running" })) },
+    },
+  };
+}
+
+describe("sandbox names", () => {
+  it("passes ids through without a lookup", async () => {
+    const api = recordingApi();
+    await capability("get_sandbox").run(context(api), {
+      sandboxId: "bx_ab12cd34",
+    });
+    expect(api.calls.map((call) => call.id)).toStrictEqual(["get"]);
+  });
+
+  it("resolves a sandbox name to its id", async () => {
+    const api = recordingApi({ sandboxes: listed(["bx_ab12cd34"]) });
+    await capability("get_sandbox").run(context(api), {
+      sandboxId: "ci-runner",
+    });
+    expect(api.calls[0]?.input).toMatchObject({ name: "ci-runner" });
+    expect(api.calls[1]).toStrictEqual({
+      id: "get",
+      input: { sandboxId: "bx_ab12cd34" },
+    });
+  });
+
+  it("explains a name that matches no sandbox or several", async () => {
+    const none = await capability("get_sandbox").run(
+      context(recordingApi({ sandboxes: listed([]) })),
+      { sandboxId: "nope" }
+    );
+    expect(none.isError).toBeTruthy();
+    expect(JSON.stringify(none.content)).toContain(
+      'No sandbox is named \\"nope\\"'
+    );
+    const two = await capability("get_sandbox").run(
+      context(
+        recordingApi({ sandboxes: listed(["bx_ab12cd34", "bx_ef56gh78"]) })
+      ),
+      { sandboxId: "dup" }
+    );
+    expect(JSON.stringify(two.content)).toContain("bx_ef56gh78");
+  });
+
+  it("drops the id pattern so names validate", () => {
+    const schema = capability("browser_open").inputSchema.properties
+      ?.sandboxId as { pattern?: string; description: string };
+    expect(schema.pattern).toBeUndefined();
+    expect(schema.description).toContain("exact name");
+  });
+});

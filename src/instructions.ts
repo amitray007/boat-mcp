@@ -2,7 +2,7 @@ import type { Capability } from "./capabilities/types.ts";
 import type { Mode } from "./modes/mode.ts";
 import type { Skill } from "./skills.ts";
 
-const BASICS = `boat runs Ubuntu VMs called sandboxes, each with a desktop and Chrome, billed per second while they run. Sandbox ids look like bx_ab12cd34.`;
+const BASICS = `boat runs Ubuntu VMs called sandboxes, each with a desktop and Chrome, billed per second while they run. Sandbox ids look like bx_ab12cd34; tools also take a sandbox's exact name.`;
 
 const SKILLS_NOTE =
   "Before a task, read the skill that fits it with read_boat_skill({ name }). Skills are short and save many calls:";
