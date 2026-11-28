@@ -9,7 +9,9 @@ Releases go to npm as `boat-mcp`. CI cuts them; nobody publishes by hand after t
 The `npm` job runs only when the repository variable `NPM_PUBLISH` is `true`. To retry a failed publish:
 
 ```sh
-gh workflow run release.yml --repo amitray007/boat-mcp -f tag=v0.2.0
+gh workflow run release.yml --repo amitray007/boat-mcp -f tag=vX.Y.Z
 ```
 
 0.1.0 was published by hand on 2026-11-28, then the trusted publisher was added with `npm trust github boat-mcp --file release.yml --repo amitray007/boat-mcp --allow-publish --yes`.
+
+The formatter ignores `CHANGELOG.md` and `.release-please-manifest.json`, which release-please writes in its own format. Before that, 0.1.1 was tagged but never reached npm; 0.1.2 is the next published version.
