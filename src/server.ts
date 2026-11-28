@@ -32,6 +32,14 @@ export interface ServerOptions {
 
 const UI_EXTENSION = "io.modelcontextprotocol/ui";
 
+/** How a skill's tool calls map onto this mode's tools, put above each skill read_boat_skill returns. */
+const CALL_NOTES: Readonly<Record<Mode, string>> = {
+  tools: "",
+  search:
+    "Note: in this connection, run each tool below with call_boat_tool({ name, arguments }).",
+  code: "Note: in this connection, call each tool below inside run_boat_code as `await tools.<name>(args)`, and do several steps in one script.",
+};
+
 /**
  * Builds a server for one token. Tools mode offers the selected toolsets as tools. Search and
  * code modes offer every allowed toolset behind two tools, which keeps the tool list short.
@@ -62,7 +70,7 @@ export function createServer({
   }[mode];
   register(server, api, offered);
   if (skills) {
-    registerSkills(server, skills[mode]);
+    registerSkills(server, skills[mode], CALL_NOTES[mode]);
   }
   if (offered.some((capability) => capability.uiResource)) {
     const viewTool = registerDesktopApp(server, api, !selection.readOnly);

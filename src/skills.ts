@@ -12,8 +12,10 @@ import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
 
 import { errorResult } from "./capabilities/result.ts";
+import type { Capability } from "./capabilities/types.ts";
 import { MODES } from "./modes/mode.ts";
 import type { Mode } from "./modes/mode.ts";
+import { signatureLine } from "./modes/signature.ts";
 
 const SKILLS_ROOT = fileURLToPath(new URL("../skills", import.meta.url));
 const OPTIONS = { prefix: "boat", strict: true } as const;
@@ -37,6 +39,7 @@ export type SkillLibrary = Readonly<Record<Mode, BoatSkills>>;
  * `metadata.modes` (such as `code`) is served only in those modes.
  */
 export async function loadBoatSkills(
+  capabilities: readonly Capability[],
   root = SKILLS_ROOT
 ): Promise<SkillLibrary> {
   const all = await loadSkills(root, OPTIONS);
@@ -47,7 +50,10 @@ export async function loadBoatSkills(
         skill: {
           name,
           description: String(frontmatter.description),
-          text: await readFile(path.join(root, name, "SKILL.md"), "utf-8"),
+          text: withReference(
+            await readFile(path.join(root, name, "SKILL.md"), "utf-8"),
+            capabilities
+          ),
         },
         modes: modesOf(frontmatter.metadata),
       };
@@ -71,6 +77,33 @@ export async function loadBoatSkills(
   return Object.fromEntries(sets) as SkillLibrary;
 }
 
+/** Tool names a skill mentions: calls such as `run_command(` and names in backticks. */
+const TOOL_NAME = /(?:`|tools\.)(?<name>[a-z]+(?:_[a-z]+)+)(?=[`(])/gu;
+
+/**
+ * Appends the input and result types of the tools a skill names, so a model can call them
+ * without searching first. Generated from the capabilities, so it never drifts from them.
+ */
+function withReference(
+  text: string,
+  capabilities: readonly Capability[]
+): string {
+  const byName = new Map(
+    capabilities.map((capability) => [capability.name, capability])
+  );
+  const named = new Set(
+    [...text.matchAll(TOOL_NAME)].map((match) => match.groups?.name ?? "")
+  );
+  const lines = [...named].flatMap((name) => {
+    const capability = byName.get(name);
+    return capability ? [`- ${signatureLine(capability)}`] : [];
+  });
+  if (lines.length === 0) {
+    return text;
+  }
+  return `${text.trimEnd()}\n\n## Tool reference\n\nInputs (? marks optional) and results of the tools above:\n\n${lines.join("\n")}\n`;
+}
+
 function modesOf(metadata: unknown): readonly Mode[] {
   const listed = (metadata as { modes?: unknown } | undefined)?.modes;
   if (typeof listed !== "string") {
@@ -91,7 +124,8 @@ const READ_INPUT = fromJsonSchema<{ name: string }>({
 /** Serves the skills as resources and adds read_boat_skill, which works in every client. */
 export function registerSkills(
   server: McpServer,
-  { catalog, skills }: BoatSkills
+  { catalog, skills }: BoatSkills,
+  callNote: string
 ): void {
   catalog.attach(server);
   const names = skills.map((skill) => skill.name);
@@ -106,7 +140,14 @@ export function registerSkills(
     ({ name }) => {
       const skill = skills.find((candidate) => candidate.name === name);
       return skill
-        ? { content: [{ type: "text", text: skill.text }] }
+        ? {
+            content: [
+              {
+                type: "text",
+                text: callNote ? `${callNote}\n\n${skill.text}` : skill.text,
+              },
+            ],
+          }
         : errorResult(`No skill named ${name}. Skills: ${names.join(", ")}.`);
     }
   );

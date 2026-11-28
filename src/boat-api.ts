@@ -8,6 +8,28 @@ export interface BoatApi {
   ) => Promise<ApiResult>;
 }
 
+/**
+ * Adds `labels` to every sandbox the API creates, next to the labels the caller sends, so an
+ * operator can find the sandboxes one server made.
+ */
+export function withCreateLabels(
+  api: BoatApi,
+  labels: Record<string, string>
+): BoatApi {
+  if (Object.keys(labels).length === 0) {
+    return api;
+  }
+  return {
+    call: (operation, input) =>
+      operation.id === "create"
+        ? api.call(operation, {
+            ...input,
+            labels: { ...labels, ...(input.labels as object | undefined) },
+          })
+        : api.call(operation, input),
+  };
+}
+
 export type ApiResult =
   | { ok: true; status: number; body: ResponseBody }
   | { ok: false; status: number; error: ApiError };

@@ -101,7 +101,7 @@ export async function runScript(
   } catch (error) {
     return {
       logs: logsOf(session),
-      error: session.stopReason ?? messageOf(error),
+      error: session.stopReason ?? located(error),
     };
   } finally {
     clearTimeout(timer);
@@ -247,7 +247,7 @@ async function evaluate(
         ? { logs: logsOf(session), value: vm.dump(value) as unknown }
         : {
             logs: logsOf(session),
-            error: session.stopReason ?? errorText(vm.dump(value)),
+            error: session.stopReason ?? located(vm.dump(value)),
           }
     );
     return vm.undefined;
@@ -261,6 +261,30 @@ async function evaluate(
   ).dispose();
   pumpJobs(session);
   return await Promise.race([finished.promise, session.stopped.promise]);
+}
+
+/**
+ * The error's message with the line of the script it came from. The script starts on the second
+ * line of the code QuickJS runs, after the async function wrapper.
+ */
+function located(error: unknown): string {
+  // A syntax error surfaces as the host's unwrap error, with QuickJS's error as its cause.
+  const source =
+    error instanceof Error && typeof error.cause === "object"
+      ? error.cause
+      : error;
+  const text = errorText(source);
+  const { lineNumber, stack } = (source ?? {}) as {
+    lineNumber?: unknown;
+    stack?: unknown;
+  };
+  const line =
+    typeof lineNumber === "number"
+      ? lineNumber
+      : Number(/eval\.js:(?<line>\d+)/u.exec(String(stack))?.groups?.line);
+  return Number.isInteger(line) && line >= 2
+    ? `${text} (line ${line - 1})`
+    : text;
 }
 
 function errorText(error: unknown): string {

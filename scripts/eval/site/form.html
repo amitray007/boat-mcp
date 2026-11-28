@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Order form</title>
+    <style>
+      body {
+        font: 18px sans-serif;
+        margin: 40px;
+      }
+      label {
+        display: block;
+        margin: 18px 0 6px;
+      }
+      input,
+      select {
+        font-size: 18px;
+        padding: 6px;
+        width: 320px;
+      }
+      button {
+        margin-top: 24px;
+        font-size: 20px;
+        padding: 10px 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Order form</h1>
+    <form method="post" action="/submit-order">
+      <label for="name">Name</label
+      ><input id="name" name="name" autocomplete="off" />
+      <label for="color">Color</label>
+      <select id="color" name="color">
+        <option value="">Choose...</option>
+        <option>red</option>
+        <option>green</option>
+        <option>blue</option>
+      </select>
+      <label
+        ><input type="checkbox" name="gift" value="yes" style="width: auto" />
+        Gift wrap</label
+      >
+      <button type="submit">Submit order</button>
+    </form>
+  </body>
+</html>

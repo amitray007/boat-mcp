@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Sketch pad</title>
+    <style>
+      body {
+        font: 18px sans-serif;
+        margin: 30px;
+      }
+      canvas {
+        border: 2px solid #333;
+        cursor: crosshair;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sketch pad</h1>
+    <p>Drag with the mouse to draw. Strokes save on their own.</p>
+    <canvas id="pad" width="800" height="450"></canvas>
+    <script>
+      const pad = document.getElementById("pad"),
+        ctx = pad.getContext("2d");
+      let stroke = null;
+      const at = (e) => {
+        const r = pad.getBoundingClientRect();
+        return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)];
+      };
+      pad.addEventListener("mousedown", (e) => {
+        stroke = [at(e)];
+        ctx.beginPath();
+        ctx.moveTo(...stroke[0]);
+      });
+      pad.addEventListener("mousemove", (e) => {
+        if (!stroke) return;
+        const p = at(e);
+        stroke.push(p);
+        ctx.lineTo(...p);
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      });
+      window.addEventListener("mouseup", () => {
+        if (!stroke) return;
+        const xs = stroke.map((p) => p[0]),
+          ys = stroke.map((p) => p[1]);
+        fetch("/stroke", {
+          method: "POST",
+          body: JSON.stringify({
+            points: stroke.length,
+            width: Math.max(...xs) - Math.min(...xs),
+            height: Math.max(...ys) - Math.min(...ys),
+          }),
+        });
+        stroke = null;
+      });
+    </script>
+  </body>
+</html>

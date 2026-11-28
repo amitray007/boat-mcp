@@ -10,6 +10,8 @@ const LIMITS = {
   maxLogs: 5,
 };
 
+const noCall = () => Promise.resolve(null);
+
 describe(runScript, () => {
   it("returns the script's value and its logs", async () => {
     const outcome = await runScript(
@@ -18,6 +20,17 @@ describe(runScript, () => {
       LIMITS
     );
     expect(outcome).toStrictEqual({ logs: ['hi {"a":1}'], value: 42 });
+  });
+
+  it("names the script line of a syntax or runtime error", async () => {
+    const [syntax, runtime] = await Promise.all([
+      runScript("const a = 1;\nconst b = {;", noCall, LIMITS),
+      runScript("const a = 1;\nnull.b;", noCall, LIMITS),
+    ]);
+    expect([syntax.error, runtime.error]).toStrictEqual([
+      expect.stringMatching(/\(line 2\)$/u),
+      "cannot read property 'b' of null (line 2)",
+    ]);
   });
 
   it("answers tool calls through the host function", async () => {

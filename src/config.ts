@@ -22,6 +22,8 @@ export interface StdioConfig extends Presentation {
   oauth: { issuer: string; clientId: string; scopes: string[] };
   /** Folder push_folder may copy from, or undefined to leave push_folder off. */
   localRoot: string | undefined;
+  /** Labels added to every sandbox the server creates, from BOAT_MCP_LABELS (`key=value,...`). */
+  labels: Record<string, string>;
 }
 
 export interface HttpConfig extends Presentation {
@@ -75,7 +77,16 @@ export function loadStdioConfig(env: Env): StdioConfig {
       scopes: scopesFrom(env),
     },
     localRoot: localRoot(env),
+    labels: labelsFrom(env.BOAT_MCP_LABELS),
   };
+}
+
+function labelsFrom(value: string | undefined): Record<string, string> {
+  const pairs = (value ?? "")
+    .split(",")
+    .map((pair) => pair.split("=").map((part) => part.trim()))
+    .filter(([key, label]) => key && label);
+  return Object.fromEntries(pairs);
 }
 
 /**

@@ -6,7 +6,10 @@ import { instructionsFor } from "../src/instructions.ts";
 import { MODES } from "../src/modes/mode.ts";
 import { loadBoatSkills } from "../src/skills.ts";
 
-const library = await loadBoatSkills();
+const library = await loadBoatSkills([
+  ...allCapabilities(),
+  ...localCapabilities("/tmp"),
+]);
 const boat = library.code;
 const TOOLS = new Set([
   ...[...allCapabilities(), ...localCapabilities("/tmp")].map(

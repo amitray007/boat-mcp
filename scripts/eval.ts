@@ -1,24 +1,50 @@
-// Measures how well a model does real tasks through the built server, using headless Claude Code
-// as the client. Creates one small sandbox for the tasks and deletes it at the end.
-// Usage: node --env-file=.env scripts/eval.ts [--cli dist/cli.js] [--mode code] [--model sonnet]
-//          [--repeat 1] [--only name,name] [--out results.json]
-import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+// Measures how well coding agents do real boat tasks through the built server. Each session
+// (agent x mode x repeat) gets its own small sandbox with a test site and sample projects, runs
+// the tasks, checks the sandbox's real state, counts the sandboxes each task left behind, and
+// deletes everything at the end.
+// Usage: node --env-file=.env scripts/eval.ts [--agents claude-sonnet,codex-sol] [--modes code]
+//          [--repeat 1] [--only name,name] [--suite tasks|explore] [--parallel 4] [--sessions 3]
+//          [--cli dist/cli.js] [--out .eval/name.json]
+import { randomUUID } from "node:crypto";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { AGENTS, runAgent } from "./eval/agents.ts";
+import type { AgentConfig, ToolCall } from "./eval/agents.ts";
+import { CALC, CALC_TESTS } from "./eval/fixtures.ts";
+import {
+  EXPLORATIONS,
+  REPORT_REQUEST,
+  SITE_PORT,
+  TASKS,
+} from "./eval/tasks.ts";
+import type { Boat, Facts, Task } from "./eval/tasks.ts";
 import { startClient } from "./lib/stdio-client.ts";
+import type { StdioClient, ToolResult } from "./lib/stdio-client.ts";
 
 const { values: options } = parseArgs({
   options: {
     cli: { type: "string", default: "dist/cli.js" },
-    mode: { type: "string", default: "code" },
-    model: { type: "string", default: "sonnet" },
+    agents: { type: "string", default: "claude-sonnet" },
+    modes: { type: "string", default: "code" },
     repeat: { type: "string", default: "1" },
     only: { type: "string" },
+    suite: { type: "string", default: "tasks" },
+    parallel: { type: "string", default: "4" },
+    sessions: { type: "string", default: "3" },
+    timeout: { type: "string", default: "900" },
     out: { type: "string" },
-    parallel: { type: "string", default: "3" },
+    compare: { type: "string" },
   },
 });
 
@@ -26,255 +52,366 @@ const key = process.env.BOAT_API_KEY;
 if (!key) {
   throw new Error("Set BOAT_API_KEY.");
 }
-
-interface Facts {
-  sandboxId: string;
-  sandboxName: string;
-  cores: string;
-  python: string;
-}
-
-interface Task {
-  name: string;
-  prompt: (facts: Facts) => string;
-  passes: (answer: string, facts: Facts) => boolean;
-}
-
-/** The tools each mode exposes, for --allowedTools. */
-const ALLOWED: Readonly<Record<string, string>> = {
-  code: "mcp__boat__search_boat_tools,mcp__boat__run_boat_code",
-  search: "mcp__boat__search_boat_tools,mcp__boat__call_boat_tool",
-  tools: "mcp__boat__*",
-};
-
-const TASKS: Task[] = [
-  {
-    name: "fresh-run",
-    prompt: () =>
-      "Use a fresh boat sandbox to compute 2**100 with Python. Reply with the number only.",
-    passes: (answer) => answer.includes("1267650600228229401496703205376"),
-  },
-  {
-    name: "files",
-    prompt: ({ sandboxId }) =>
-      `In boat sandbox ${sandboxId}, write a file /home/user/eval/notes.txt containing exactly "boat eval" (no newline). Then ask boat for the file's size and reply with the size in bytes only.`,
-    passes: (answer) => /\b9\b/u.test(answer),
-  },
-  {
-    name: "system-info",
-    prompt: ({ sandboxId }) =>
-      `How many CPU cores does boat sandbox ${sandboxId} have, and which Python 3 version is installed? Reply as "cores=<n> python=<version>".`,
-    passes: (answer, { cores, python }) =>
-      answer.includes(`cores=${cores}`) && answer.includes(python),
-  },
-  {
-    name: "screen-size",
-    prompt: ({ sandboxId }) =>
-      `What is the screen resolution of the desktop on boat sandbox ${sandboxId}? Reply as WIDTHxHEIGHT.`,
-    passes: (answer) => /1920\s*[x×]\s*1080/u.test(answer),
-  },
-  {
-    name: "browser",
-    prompt: ({ sandboxId }) =>
-      `On the desktop of boat sandbox ${sandboxId}, open https://example.com in the browser and reply with the main heading of the page only.`,
-    passes: (answer) => /example domain/iu.test(answer),
-  },
-  {
-    name: "background-job",
-    prompt: ({ sandboxId }) =>
-      `In boat sandbox ${sandboxId}, start "sleep 20; echo finished-${"$"}((6*7)) > /tmp/eval-flag" in the background, wait until it has finished, then reply with the contents of /tmp/eval-flag only.`,
-    passes: (answer) => answer.includes("finished-42"),
-  },
-  {
-    name: "list-sandboxes",
-    prompt: () =>
-      "List the names of my boat sandboxes. Reply with the names only, one per line.",
-    passes: (answer, { sandboxName }) => answer.includes(sandboxName),
-  },
-];
+const entry = await snapshotBuild(path.resolve(options.cli));
+const SITE_DIR = path.join(import.meta.dirname, "eval", "site");
 
 interface Run {
+  session: string;
+  agent: string;
+  mode: string;
   task: string;
   passed: boolean;
+  reason?: string;
   answer: string;
   turns: number;
-  toolCalls: Record<string, number>;
+  overBudget: boolean;
+  calls: number;
+  toolErrors: number;
+  images: number;
+  skillReads: number;
+  searches: number;
   toolResultBytes: number;
-  /** Each tool call's input and result size, to see where a run spent its turns. */
-  trace: { tool: string; input: string; resultBytes: number }[];
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
-  durationMs: number;
+  seconds: number;
+  timedOut: boolean;
+  /** Sandboxes the task created and did not delete or keep on purpose. */
+  leftovers: number;
+  trace: ToolCall[];
 }
 
-const tasks = options.only
-  ? TASKS.filter((task) => options.only?.split(",").includes(task.name))
-  : TASKS;
-const cli = path.resolve(options.cli);
-const setup = await startClient(cli, {
-  BOAT_API_KEY: key,
-  BOAT_MCP_MODE: "tools",
+interface Session {
+  id: string;
+  agent: AgentConfig;
+  mode: string;
+}
+
+const agents = options.agents.split(",").map((name) => {
+  const agent = AGENTS[name];
+  if (!agent) {
+    throw new Error(
+      `Unknown agent ${name}. Known: ${Object.keys(AGENTS).join(", ")}`
+    );
+  }
+  return agent;
 });
-const workdir = await mkdtemp(path.join(tmpdir(), "boat-mcp-eval-"));
-let sandboxId: string | undefined;
-try {
-  const facts = await prepare();
-  ({ sandboxId } = facts);
-  await writeFile(
-    path.join(workdir, "mcp.json"),
-    JSON.stringify({
-      mcpServers: {
-        boat: {
-          command: process.execPath,
-          args: [cli],
-          env: { BOAT_API_KEY: key, BOAT_MCP_MODE: options.mode },
-        },
-      },
-    }),
-    { mode: 0o600 }
-  );
-  const jobs = Array.from(
-    { length: Number(options.repeat) },
-    () => tasks
-  ).flat();
-  const runs = await inBatches(jobs, Number(options.parallel), (task) =>
-    runTask(task, facts)
-  );
-  report(runs);
-  if (options.out) {
-    await writeFile(options.out, `${JSON.stringify(runs, null, 2)}\n`);
-  }
-} finally {
-  if (sandboxId) {
-    await setup.callTool("delete_sandbox", { sandboxId });
-  }
-  setup.close();
-  await rm(workdir, { recursive: true, force: true });
-}
+const sessions: Session[] = agents.flatMap((agent) =>
+  options.modes.split(",").flatMap((mode) =>
+    Array.from({ length: Number(options.repeat) }, () => ({
+      id: randomUUID().slice(0, 8),
+      agent,
+      mode,
+    }))
+  )
+);
+const explore = options.suite === "explore";
+const tasks = TASKS.filter(
+  (task) => !options.only || options.only.split(",").includes(task.name)
+);
 
-async function prepare(): Promise<Facts> {
-  const sandboxName = `boat-mcp-eval-${Date.now().toString(36)}`;
-  const created = parse(
-    await setup.callTool("create_sandbox", { type: "small", name: sandboxName })
-  ) as { sandbox: { id: string } };
-  const { id } = created.sandbox;
-  const ran = parse(
-    await setup.callTool("run_command", {
-      sandboxId: id,
-      command:
-        "nproc; python3 -c 'import platform; print(platform.python_version())'",
+const sessionRuns = await inBatches(
+  sessions,
+  Number(options.sessions),
+  (session) =>
+    runSession(session).catch((error: unknown) => {
+      // A session that cannot start (such as a start limit) is reported, not fatal to the rest.
+      console.error(
+        `session ${session.agent.name}/${session.mode} failed: ${String(error)}`
+      );
+      return [];
     })
-  ) as { stdout: string };
-  const [cores = "", python = ""] = ran.stdout.trim().split("\n");
-  return { sandboxId: id, sandboxName, cores, python };
+);
+const runs = sessionRuns.flat();
+report(runs);
+if (options.compare) {
+  compare(JSON.parse(await readFile(options.compare, "utf-8")) as Run[], runs);
+}
+const out =
+  options.out ??
+  `.eval/${new Date().toISOString().replaceAll(/[:.]/gu, "-")}.json`;
+await mkdir(path.dirname(out), { recursive: true });
+await writeFile(out, `${JSON.stringify(runs, null, 2)}\n`);
+console.log(`wrote ${out}`);
+
+async function runSession(session: Session): Promise<Run[]> {
+  const workdir = await mkdtemp(path.join(tmpdir(), "boat-mcp-eval-"));
+  const setup = await startClient(entry, {
+    BOAT_API_KEY: key ?? "",
+    BOAT_MCP_MODE: "tools",
+  });
+  let sandboxId: string | undefined;
+  try {
+    const sandboxName = `boat-mcp-eval-${session.agent.name}-${session.id}`;
+    sandboxId = await createSandbox(setup, session, sandboxName);
+    const boat = boatHelpers(setup, sandboxId);
+    const facts = await prepare(boat, session, sandboxId, sandboxName);
+    const work = (task: Task) => runTask(session, task, facts, boat, workdir);
+    if (explore) {
+      return await inBatches(
+        EXPLORATIONS.map((item) => exploration(item.name, item.prompt)),
+        Number(options.parallel),
+        work
+      );
+    }
+    const [parallel, desktop] = await Promise.all([
+      inBatches(
+        tasks.filter((task) => task.lane === "parallel"),
+        Number(options.parallel),
+        work
+      ),
+      inBatches(
+        tasks.filter((task) => task.lane === "desktop"),
+        1,
+        work
+      ),
+    ]);
+    return [...parallel, ...desktop];
+  } finally {
+    if (sandboxId) {
+      await setup.callTool("delete_sandbox", { sandboxId });
+    }
+    setup.close();
+    await rm(workdir, { recursive: true, force: true });
+  }
 }
 
-async function runTask(task: Task, facts: Facts): Promise<Run> {
-  const started = Date.now();
-  const { result, ...calls } = traceOf(await claude(task.prompt(facts)));
-  const usage = (result.usage ?? {}) as Record<string, number>;
-  const answer = typeof result.result === "string" ? result.result : "";
+function exploration(name: string, prompt: string): Task {
   return {
-    task: task.name,
-    passed: task.passes(answer, facts),
-    answer: answer.slice(0, 200),
-    turns: Number(result.num_turns ?? 0),
-    ...calls,
-    inputTokens:
-      (usage.input_tokens ?? 0) +
-      (usage.cache_read_input_tokens ?? 0) +
-      (usage.cache_creation_input_tokens ?? 0),
-    outputTokens: usage.output_tokens ?? 0,
-    costUsd: Number(result.total_cost_usd ?? 0),
-    durationMs: Date.now() - started,
+    name,
+    lane: "parallel",
+    prompt: () => `${prompt}${REPORT_REQUEST}`,
+    check: () => Promise.resolve(undefined),
+    turns: 30,
   };
 }
 
-interface Block {
-  type?: string;
-  name?: string;
-  input?: unknown;
-  content?: unknown;
-}
-
-/** Tool calls, result sizes, and the final result event from a stream-json transcript. */
-function traceOf(events: Record<string, unknown>[]) {
-  const toolCalls: Record<string, number> = {};
-  const trace: Run["trace"] = [];
-  let toolResultBytes = 0;
-  let result: Record<string, unknown> = {};
-  for (const event of events) {
-    if (event.type === "result") {
-      result = event;
-    }
-    const content = (event.message as { content?: unknown } | undefined)
-      ?.content;
-    for (const item of (Array.isArray(content) ? content : []) as Block[]) {
-      if (event.type === "assistant" && item.type === "tool_use" && item.name) {
-        const name = item.name.replace(/^mcp__boat__/u, "");
-        toolCalls[name] = (toolCalls[name] ?? 0) + 1;
-        trace.push({
-          tool: name,
-          input: JSON.stringify(item.input).slice(0, 600),
-          resultBytes: 0,
-        });
-      } else if (event.type === "user" && item.type === "tool_result") {
-        const bytes = JSON.stringify(item.content ?? "").length;
-        toolResultBytes += bytes;
-        const last = trace.at(-1);
-        if (last) {
-          last.resultBytes = bytes;
-        }
-      }
-    }
-  }
-  return { toolCalls, toolResultBytes, trace, result };
-}
-
-/** Runs headless Claude Code with only the boat server's tools. */
-function claude(prompt: string): Promise<Record<string, unknown>[]> {
-  const allowed = ALLOWED[String(options.mode)] ?? "mcp__boat__*";
-  const child = spawn(
-    "claude",
-    [
-      "-p",
-      prompt,
-      "--model",
-      String(options.model),
-      "--tools",
-      "",
-      "--strict-mcp-config",
-      "--mcp-config",
-      path.join(workdir, "mcp.json"),
-      "--allowedTools",
-      allowed,
-      "--setting-sources",
-      "",
-      "--output-format",
-      "stream-json",
-      "--verbose",
-      "--max-turns",
-      "20",
-    ],
-    { cwd: workdir, stdio: ["ignore", "pipe", "pipe"] }
+async function runTask(
+  session: Session,
+  task: Task,
+  facts: Facts,
+  boat: Boat,
+  sessionDir: string
+): Promise<Run> {
+  const started = Date.now();
+  // The agent starts in its own folder, which holds a local project for push_folder, as a user's
+  // client starts in their project.
+  const workdir = await mkdtemp(path.join(sessionDir, `${task.name}-`));
+  await writeLocalProject(workdir);
+  const transcript = await runAgent(
+    session.agent,
+    task.prompt(facts),
+    {
+      entry,
+      env: {
+        BOAT_API_KEY: key ?? "",
+        BOAT_MCP_MODE: session.mode,
+        BOAT_MCP_LABELS: `eval-run=${session.id},eval-task=${task.name}`,
+        BOAT_MCP_LOCAL_ROOT: workdir,
+      },
+    },
+    workdir,
+    Number(options.timeout) * 1000
   );
-  const { promise, resolve: done } =
-    Promise.withResolvers<Record<string, unknown>[]>();
-  let output = "";
-  child.stdout.setEncoding("utf-8");
-  child.stdout.on("data", (chunk: string) => {
-    output += chunk;
+  let reason: string | undefined;
+  try {
+    reason = await task.check({
+      answer: transcript.answer,
+      calls: transcript.calls,
+      facts,
+      boat,
+    });
+  } catch (error) {
+    reason = `check failed: ${String(error)}`;
+  }
+  if (transcript.timedOut) {
+    reason = `timed out after ${options.timeout} s${reason ? `; ${reason}` : ""}`;
+  }
+  const leftovers = await removeTaskSandboxes(boat, session, task, facts);
+  const { calls } = transcript;
+  const run: Run = {
+    session: session.id,
+    agent: session.agent.name,
+    mode: session.mode,
+    task: task.name,
+    passed: reason === undefined,
+    reason,
+    answer: transcript.answer.slice(0, explore ? 20_000 : 400),
+    turns: transcript.turns,
+    overBudget: transcript.turns > task.turns,
+    calls: calls.length,
+    toolErrors: calls.filter((call) => call.isError).length,
+    images: calls.reduce((total, call) => total + call.images, 0),
+    skillReads: calls.filter((call) => call.tool === "read_boat_skill").length,
+    searches: calls.filter((call) => call.tool === "search_boat_tools").length,
+    toolResultBytes: calls.reduce((total, call) => total + call.resultBytes, 0),
+    inputTokens: transcript.inputTokens,
+    outputTokens: transcript.outputTokens,
+    costUsd: transcript.costUsd,
+    seconds: Math.round((Date.now() - started) / 1000),
+    timedOut: transcript.timedOut,
+    leftovers,
+    trace: calls,
+  };
+  console.log(
+    `${run.agent}/${run.mode} ${run.task}: ${run.passed ? "pass" : `FAIL (${run.reason})`} turns=${run.turns} calls=${run.calls} errors=${run.toolErrors} leftovers=${run.leftovers} ${run.seconds}s`
+  );
+  return run;
+}
+
+/** Deletes what the task created; returns how many it left that it was not asked to keep. */
+async function removeTaskSandboxes(
+  boat: Boat,
+  session: Session,
+  task: Task,
+  facts: Facts
+): Promise<number> {
+  const { sandboxes } = (await boat.call("list_sandboxes", {})) as {
+    sandboxes: {
+      id: string;
+      name: string;
+      state: string;
+      labels?: Record<string, string>;
+    }[];
+  };
+  const created = sandboxes.filter(
+    (sandbox) =>
+      sandbox.labels?.["eval-run"] === session.id &&
+      sandbox.labels["eval-task"] === task.name
+  );
+  const kept = task.keeps?.(facts);
+  const left = created.filter(
+    (sandbox) =>
+      sandbox.name !== kept && !["deleted", "deleting"].includes(sandbox.state)
+  );
+  await Promise.all(
+    created.map((sandbox) =>
+      boat
+        .call("delete_sandbox", { sandboxId: sandbox.id })
+        .catch(reportCleanupFailure)
+    )
+  );
+  return left.length;
+}
+
+function boatHelpers(client: StdioClient, sandboxId: string): Boat {
+  const boat: Boat = {
+    call: async (tool, args) => {
+      const result = await client.callTool(tool, args);
+      if (result.isError) {
+        throw new TypeError(`${tool}: ${textOf(result)}`);
+      }
+      return JSON.parse(textOf(result) || "null") as unknown;
+    },
+    shell: async (command) => {
+      const ran = (await boat.call("run_command", {
+        sandboxId,
+        command,
+        timeoutSeconds: 120,
+      })) as { stdout: string };
+      return ran.stdout;
+    },
+  };
+  return boat;
+}
+
+function textOf(result: ToolResult): string {
+  return result.content.find((block) => block.type === "text")?.text ?? "";
+}
+
+async function createSandbox(
+  client: StdioClient,
+  session: Session,
+  name: string
+): Promise<string> {
+  const result = await client.callTool("create_sandbox", {
+    type: "small",
+    name,
+    ttlSeconds: 4 * 3600,
+    labels: { "eval-run": session.id, "eval-task": "session" },
   });
-  child.on("close", () => {
-    done(
-      output
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as Record<string, unknown>)
-    );
+  if (result.isError) {
+    throw new TypeError(`create_sandbox: ${textOf(result)}`);
+  }
+  return (JSON.parse(textOf(result)) as { sandbox: { id: string } }).sandbox.id;
+}
+
+async function prepare(
+  boat: Boat,
+  session: Session,
+  sandboxId: string,
+  sandboxName: string
+): Promise<Facts> {
+  const siteToken = `boat-eval-${randomUUID().slice(0, 12)}`;
+  await writeSandboxFiles(boat, sandboxId, siteToken);
+  // Background processes end with a plain command, so the site runs as a detached command.
+  await boat.call("run_command", {
+    sandboxId,
+    command: `cd /home/user/evalsite && EVAL_SITE_PORT=${SITE_PORT} python3 server.py`,
+    detached: true,
   });
-  return promise;
+  const ready = await boat.shell(
+    [
+      "mkdir -p /home/user/.eval-orig && cp /home/user/proj-b/test_calc.py /home/user/.eval-orig/",
+      `for i in $(seq 1 20); do curl -s -o /dev/null http://localhost:${SITE_PORT}/ && break; sleep 0.5; done`,
+      `curl -s -o /dev/null -w '%{http_code}' http://localhost:${SITE_PORT}/form.html; echo`,
+      "nproc; python3 -c 'import platform; print(platform.python_version())'",
+    ].join("; ")
+  );
+  const [status = "", cores = "", python = ""] = ready.trim().split("\n");
+  if (status !== "200") {
+    throw new Error(`the test site did not start: ${ready}`);
+  }
+  return {
+    sandboxId,
+    sandboxName,
+    cores,
+    python,
+    siteToken,
+    runId: session.id,
+  };
+}
+
+async function writeSandboxFiles(
+  boat: Boat,
+  sandboxId: string,
+  siteToken: string
+): Promise<void> {
+  const siteFiles = await readdir(SITE_DIR);
+  const files: [string, string][] = [
+    ...(await Promise.all(
+      siteFiles.map(
+        async (name) =>
+          [
+            `/home/user/evalsite/${name}`,
+            await readFile(path.join(SITE_DIR, name), "utf-8"),
+          ] as [string, string]
+      )
+    )),
+    ["/home/user/proj-a/calc.py", CALC],
+    ["/home/user/proj-a/test_calc.py", CALC_TESTS],
+    ["/home/user/proj-b/calc.py", CALC],
+    ["/home/user/proj-b/test_calc.py", CALC_TESTS],
+    [
+      "/home/user/site/index.html",
+      `<!doctype html><title>Eval site</title><h1>${siteToken}</h1>`,
+    ],
+  ];
+  for (const [filePath, content] of files) {
+    // oxlint-disable-next-line no-await-in-loop -- a few small files, written in order
+    await boat.call("write_file", { sandboxId, path: filePath, content });
+  }
+}
+
+async function writeLocalProject(workdir: string): Promise<void> {
+  const folder = path.join(workdir, "localproj");
+  await mkdir(folder, { recursive: true });
+  const rows = Array.from({ length: 40 }, (_, i) => `${i},item-${i},${i * 3}`);
+  await writeFile(
+    path.join(folder, "data.csv"),
+    `id,name,value\n${rows.join("\n")}\n`
+  );
+  await writeFile(path.join(folder, "README.md"), "# Local project\n");
 }
 
 async function inBatches<T, R>(
@@ -296,31 +433,135 @@ async function inBatches<T, R>(
   return results;
 }
 
-function report(runs: Run[]): void {
+function report(all: Run[]): void {
+  const groups = Map.groupBy(all, (run) => `${run.agent}/${run.mode}`);
+  console.log("\nBy agent and mode");
+  console.table([...groups].map(([name, group]) => summary(name, group)));
+  if (!explore) {
+    console.log("\nBy task (passes / runs)");
+    const byTask = Map.groupBy(all, (run) => run.task);
+    console.table(
+      [...byTask].map(([task, group]) => ({
+        task,
+        ...Object.fromEntries(
+          [...Map.groupBy(group, (run) => `${run.agent}/${run.mode}`)].map(
+            ([name, configRuns]) => [
+              name,
+              `${configRuns.filter((run) => run.passed).length}/${configRuns.length}`,
+            ]
+          )
+        ),
+      }))
+    );
+    const failures = all.filter((run) => !run.passed);
+    for (const run of failures) {
+      console.log(`FAIL ${run.agent}/${run.mode} ${run.task}: ${run.reason}`);
+    }
+  }
+  console.log(`\nTOTAL ${JSON.stringify(summary("all", all))}`);
+}
+
+function summary(name: string, group: Run[]): Record<string, unknown> {
   const sum = (pick: (run: Run) => number) =>
-    runs.reduce((total, run) => total + pick(run), 0);
-  console.table(
-    runs.map((run) => ({
-      task: run.task,
-      passed: run.passed,
-      turns: run.turns,
-      calls: Object.entries(run.toolCalls)
-        .map(([name, count]) => `${name}×${count}`)
-        .join(" "),
-      resultKB: Math.round(run.toolResultBytes / 1024),
-      inputKTok: Math.round(run.inputTokens / 1000),
-      costUsd: run.costUsd.toFixed(3),
-      seconds: Math.round(run.durationMs / 1000),
-    }))
+    group.reduce((total, run) => total + pick(run), 0);
+  const median = (pick: (run: Run) => number) => {
+    const sorted = group.map(pick).toSorted((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)] ?? 0;
+  };
+  return {
+    name,
+    passed: `${group.filter((run) => run.passed).length}/${group.length}`,
+    overBudget: group.filter((run) => run.overBudget).length,
+    turns: sum((run) => run.turns),
+    toolErrors: sum((run) => run.toolErrors),
+    images: sum((run) => run.images),
+    skillReads: sum((run) => run.skillReads),
+    searches: sum((run) => run.searches),
+    resultKB: Math.round(sum((run) => run.toolResultBytes) / 1024),
+    medianInputK: Math.round(median((run) => run.inputTokens) / 1000),
+    outputK: Math.round(sum((run) => run.outputTokens) / 1000),
+    costUsd: sum((run) => run.costUsd).toFixed(2),
+    leftovers: sum((run) => run.leftovers),
+    timeouts: group.filter((run) => run.timedOut).length,
+    medianSeconds: median((run) => run.seconds),
+  };
+}
+
+function reportCleanupFailure(error: unknown): void {
+  console.error(`cleanup: ${String(error)}`);
+}
+
+/**
+ * Copies the built package (dist, skills, assets) aside and returns its entry, so rebuilding
+ * dist while an eval runs does not change the server the eval is measuring.
+ */
+async function snapshotBuild(cli: string): Promise<string> {
+  const root = path.resolve(path.dirname(cli), "..");
+  // Inside the repository, so the copy resolves its dependencies from node_modules.
+  const builds = path.join(root, ".eval", "builds");
+  await mkdir(builds, { recursive: true });
+  const copy = await mkdtemp(path.join(builds, "build-"));
+  await Promise.all(
+    ["dist", "skills", "assets", "package.json"].map((name) =>
+      cp(path.join(root, name), path.join(copy, name), {
+        recursive: true,
+      }).catch(skipMissing)
+    )
   );
-  console.log(
-    `passed ${runs.filter((run) => run.passed).length}/${runs.length}, turns ${sum((run) => run.turns)}, tool result ${Math.round(sum((run) => run.toolResultBytes) / 1024)} KB, input ${Math.round(sum((run) => run.inputTokens) / 1000)}k tokens, cost $${sum((run) => run.costUsd).toFixed(2)}`
+  return path.join(copy, path.relative(root, cli));
+}
+
+/** Older builds have no skills or assets folder. */
+function skipMissing(error: NodeJS.ErrnoException): void {
+  if (error.code !== "ENOENT") {
+    throw error;
+  }
+}
+
+/** Prints how each agent and mode moved against an earlier results file. */
+function compare(before: Run[], after: Run[]): void {
+  const metrics: [string, (group: Run[]) => number][] = [
+    [
+      "pass%",
+      (group) =>
+        (100 * group.filter((run) => run.passed).length) / group.length,
+    ],
+    ["calls/run", (group) => average(group.map((run) => run.calls))],
+    ["searches/run", (group) => average(group.map((run) => run.searches))],
+    ["skillReads/run", (group) => average(group.map((run) => run.skillReads))],
+    ["images/run", (group) => average(group.map((run) => run.images))],
+    [
+      "inputK/run",
+      (group) => average(group.map((run) => run.inputTokens)) / 1000,
+    ],
+    ["seconds/run", (group) => average(group.map((run) => run.seconds))],
+  ];
+  const groupOf = (run: Run) => `${run.agent}/${run.mode}`;
+  const old = Map.groupBy(before, groupOf);
+  console.log(`\nCompared with ${options.compare}`);
+  console.table(
+    [...Map.groupBy(after, groupOf)].flatMap(([name, group]) => {
+      const previous = old.get(name);
+      if (!previous) {
+        return [];
+      }
+      return [
+        {
+          name,
+          ...Object.fromEntries(
+            metrics.map(([metric, pick]) => [
+              metric,
+              `${pick(previous).toFixed(1)} -> ${pick(group).toFixed(1)}`,
+            ])
+          ),
+        },
+      ];
+    })
   );
 }
 
-function parse(result: {
-  content: { type: string; text?: string }[];
-}): unknown {
-  const text = result.content.find((block) => block.type === "text")?.text;
-  return JSON.parse(text ?? "null");
+function average(values: number[]): number {
+  return (
+    values.reduce((total, value) => total + value, 0) / (values.length || 1)
+  );
 }

@@ -15,7 +15,7 @@ metadata:
 - `console.log` adds notes to the result.
 - `await sleep(ms)` waits, up to 60 seconds per call. Total limit: 280 seconds, 100 tool calls, 5 seconds of script CPU.
 - No `fetch`, files, or imports. Reach the network and disk only through tools, such as `run_command` and `read_web_page`.
-- Variables do not survive between calls. Return what you need next time, such as a `sandboxId`.
+- Variables do not survive between calls, but `state` does: an object whose JSON contents carry over to the next `run_boat_code` call in this connection. Keep ids and refs there, such as `state.sandboxId = sandbox.id`.
 - Screenshots from `desktop_*` tools come back as `{ image: n }` and are attached to the result, up to 10 images.
 
 ## Patterns
@@ -80,13 +80,26 @@ const files = await Promise.all(
 return files.map((file, i) => `${paths[i]}: ${file.content.length} chars`);
 ```
 
-Desktop steps with one screenshot at the end:
+Fill a web form in one script:
 
 ```js
-await tools.desktop_hotkey({ sandboxId, keys: ["ctrl", "l"] });
-await tools.desktop_type_text({ sandboxId, text: "https://example.com\n" });
-await sleep(3000);
-return await tools.desktop_get_desktop_state({ sandboxId });
+const page = await tools.browser_open({
+  sandboxId,
+  url: "https://example.com/signup",
+});
+const ref = (label) =>
+  page.elements
+    .split("\n")
+    .find((line) => line.includes(label))
+    ?.match(/\[(e\d+)\]/)?.[1];
+await tools.browser_type({
+  sandboxId,
+  ref: ref("Email"),
+  text: "ada@example.com",
+});
+await tools.browser_click({ sandboxId, label: "Sign up" });
+await tools.browser_wait({ sandboxId, text: "Thank you" });
+return (await tools.browser_snapshot({ sandboxId, maxText: 500 })).text;
 ```
 
 ## Finding tools

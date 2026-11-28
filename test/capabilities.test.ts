@@ -127,14 +127,14 @@ describe(searchCapabilities, () => {
     expect(first?.name).toBe("run_command");
   });
 
-  it("finds the screenshot tool from plain words", () => {
-    const [first] = searchCapabilities(
+  it("finds the screenshot tools from plain words", () => {
+    const names = searchCapabilities(
       allCapabilities(),
       "take a screenshot of the screen",
       undefined,
-      5
-    );
-    expect(first?.name).toBe("desktop_get_desktop_state");
+      3
+    ).map((item) => item.name);
+    expect(names).toContain("desktop_get_desktop_state");
   });
 
   it("puts exact tool names first", () => {
@@ -357,6 +357,28 @@ describe("delegate_task", () => {
     });
   });
 
+  it("deletes the sandbox it created when no agent is connected", async () => {
+    const api = recordingApi({
+      ...responses,
+      prompt: {
+        ok: false,
+        status: 409,
+        error: {
+          code: "provider_not_configured",
+          message: "Connect an agent first.",
+          retryable: false,
+        },
+      },
+    });
+    const result = await capability("delegate_task").run(context(api), {
+      task: "Write a haiku",
+    });
+    expect(result.isError).toBeTruthy();
+    expect(
+      api.calls.find((call) => call.id === "deleteSandbox")?.input
+    ).toStrictEqual({ sandboxId: "bx_new" });
+  });
+
   it("asks before creating a large sandbox for the task", async () => {
     const api = recordingApi(responses);
     const refused = await capability("delegate_task").run(context(api), {
@@ -452,3 +474,29 @@ function capability(name: string): Capability {
   }
   return found;
 }
+
+describe("run_command hints", () => {
+  it("warns that a process put in the background will stop", async () => {
+    const api = recordingApi({
+      command: json({ exitCode: 0, stdout: "200", stderr: "" }),
+    });
+    const background = await capability("run_command").run(context(api), {
+      sandboxId: "bx_1",
+      command: "nohup python3 -m http.server 8000 > /tmp/log 2>&1 & sleep 1",
+    });
+    const plain = await capability("run_command").run(context(api), {
+      sandboxId: "bx_1",
+      command: "make && make test",
+    });
+    const [warned, quiet] = [background, plain].map(
+      (result) =>
+        JSON.parse((result.content[0] as { text: string }).text) as {
+          warning?: string;
+        }
+    );
+    expect([warned?.warning, quiet?.warning]).toStrictEqual([
+      expect.stringContaining("detached: true"),
+      undefined,
+    ]);
+  });
+});
