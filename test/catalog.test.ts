@@ -29,7 +29,7 @@ describe("tool catalog", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("includes every API tool, the workflows, and the desktop tools", () => {
+  it("includes every API tool, the workflows, the browser, and the desktop tools", () => {
     const toolsets = allCapabilities().map((capability) => capability.toolset);
     expect(toolsets.filter((toolset) => toolset === "workflows")).toHaveLength(
       7
@@ -37,8 +37,13 @@ describe("tool catalog", () => {
     expect(
       toolsets.filter((toolset) => toolset === "computer").length
     ).toBeGreaterThan(25);
+    expect(toolsets.filter((toolset) => toolset === "browser")).toHaveLength(
+      10
+    );
     expect(
-      toolsets.filter((toolset) => !["workflows", "computer"].includes(toolset))
+      toolsets.filter(
+        (toolset) => !["workflows", "computer", "browser"].includes(toolset)
+      )
     ).toHaveLength(Object.keys(CATALOG).length);
   });
 });

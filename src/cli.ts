@@ -13,7 +13,7 @@ import {
   deleteCredentials,
   loadCredentials,
 } from "./auth/store.ts";
-import { createBoatApi } from "./boat-api.ts";
+import { createBoatApi, withCreateLabels } from "./boat-api.ts";
 import { allCapabilities } from "./capabilities/index.ts";
 import { localCapabilities } from "./capabilities/local.ts";
 import { loadHttpConfig, loadStdioConfig } from "./config.ts";
@@ -64,26 +64,30 @@ async function run(command: string | undefined): Promise<void> {
 
 async function serveStdio(): Promise<void> {
   const config = loadStdioConfig(process.env);
-  const api = createBoatApi({
-    baseUrl: config.apiUrl,
-    token:
-      config.apiKey ??
-      createSession({
-        client: config.oauth,
-        file: credentialsPath(),
-        openBrowser,
-      }),
-    userAgent: `boat-mcp/${version}`,
-  });
+  const api = withCreateLabels(
+    createBoatApi({
+      baseUrl: config.apiUrl,
+      token:
+        config.apiKey ??
+        createSession({
+          client: config.oauth,
+          file: credentialsPath(),
+          openBrowser,
+        }),
+      userAgent: `boat-mcp/${version}`,
+    }),
+    config.labels
+  );
+  const capabilities = config.localRoot
+    ? [...allCapabilities(), ...localCapabilities(config.localRoot)]
+    : allCapabilities();
   await createServer({
     api,
-    capabilities: config.localRoot
-      ? [...allCapabilities(), ...localCapabilities(config.localRoot)]
-      : allCapabilities(),
+    capabilities,
     mode: config.mode,
     selection: config.selection,
     version,
-    skills: await loadBoatSkills(),
+    skills: await loadBoatSkills(capabilities),
     knowsClientCapabilities: true,
   }).connect(new StdioServerTransport());
 }

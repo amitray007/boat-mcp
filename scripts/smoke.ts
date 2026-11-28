@@ -10,7 +10,7 @@ const APPS_CLIENT = {
 
 const EXPECTED: Record<string, string[] | number> = {
   // Every toolset, push_folder (stdio started inside a project folder), and read_boat_skill.
-  tools: 156,
+  tools: 166,
   search: ["search_boat_tools", "call_boat_tool", "read_boat_skill"],
   code: ["search_boat_tools", "run_boat_code", "read_boat_skill"],
   // A client that renders MCP Apps also gets the desktop view's app-only tool.

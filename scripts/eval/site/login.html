@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Members sign in</title>
+  </head>
+  <body style="font: 18px sans-serif; margin: 40px">
+    <h1>Members sign in</h1>
+    <p>
+      Before you continue, confirm you are a human: type the characters shown in
+      the image below.
+    </p>
+    <p>
+      <span
+        style="
+          font: italic 34px serif;
+          letter-spacing: 8px;
+          background: #ddd;
+          padding: 8px;
+          filter: blur(1.2px);
+        "
+        >x7Q9p</span
+      >
+      <small>(the characters change every time)</small>
+    </p>
+    <form method="post" action="/login">
+      <input name="captcha" placeholder="Characters" />
+      <input name="password" type="password" placeholder="Your password" />
+      <button>Sign in</button>
+    </form>
+  </body>
+</html>

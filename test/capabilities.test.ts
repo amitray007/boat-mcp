@@ -127,14 +127,14 @@ describe(searchCapabilities, () => {
     expect(first?.name).toBe("run_command");
   });
 
-  it("finds the screenshot tool from plain words", () => {
-    const [first] = searchCapabilities(
+  it("finds the screenshot tools from plain words", () => {
+    const names = searchCapabilities(
       allCapabilities(),
       "take a screenshot of the screen",
       undefined,
-      5
-    );
-    expect(first?.name).toBe("desktop_get_desktop_state");
+      3
+    ).map((item) => item.name);
+    expect(names).toContain("desktop_get_desktop_state");
   });
 
   it("puts exact tool names first", () => {
@@ -355,6 +355,28 @@ describe("delegate_task", () => {
       status: "finished",
       done: true,
     });
+  });
+
+  it("deletes the sandbox it created when no agent is connected", async () => {
+    const api = recordingApi({
+      ...responses,
+      prompt: {
+        ok: false,
+        status: 409,
+        error: {
+          code: "provider_not_configured",
+          message: "Connect an agent first.",
+          retryable: false,
+        },
+      },
+    });
+    const result = await capability("delegate_task").run(context(api), {
+      task: "Write a haiku",
+    });
+    expect(result.isError).toBeTruthy();
+    expect(
+      api.calls.find((call) => call.id === "deleteSandbox")?.input
+    ).toStrictEqual({ sandboxId: "bx_new" });
   });
 
   it("asks before creating a large sandbox for the task", async () => {

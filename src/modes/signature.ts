@@ -1,3 +1,5 @@
+import type { Capability } from "../capabilities/types.ts";
+
 /**
  * Renders JSON Schemas as short TypeScript-style types. Models read these far more cheaply than
  * the schemas, and they are what a script in code mode is written against.
@@ -30,6 +32,34 @@ export const RESULT_TYPE: TypeOptions = {
   describe: false,
   maxEnum: 4,
 };
+
+const REFERENCE_TYPE: TypeOptions = {
+  depth: 2,
+  maxProperties: 14,
+  describe: false,
+  maxEnum: 6,
+};
+const MAX_RETURNS = 240;
+
+/** One line for a tool reference: `name(input) => result`, short enough to list many. */
+export function signatureLine(capability: Capability): string {
+  const input = typeText(capability.inputSchema, REFERENCE_TYPE);
+  // Desktop tools share one result shape, which their skill describes.
+  const returns =
+    capability.toolset === "computer" ? "" : shorten(capability.returns ?? "");
+  return returns
+    ? `${capability.name}(${input}) => ${returns}`
+    : `${capability.name}(${input})`;
+}
+
+/** Cuts a long type at a property boundary. */
+function shorten(type: string): string {
+  if (type.length <= MAX_RETURNS) {
+    return type;
+  }
+  const cut = type.lastIndexOf("; ", MAX_RETURNS);
+  return `${type.slice(0, cut > 0 ? cut : MAX_RETURNS)}; ... }`;
+}
 
 export function typeText(schema: unknown, options: TypeOptions): string {
   return render(asSchema(schema), options, 0);

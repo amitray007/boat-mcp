@@ -5,7 +5,7 @@ description: Control desktop apps on a boat sandbox with screenshots, clicks, ke
 
 # Desktop control
 
-Each sandbox has a 1920x1080 Linux desktop (X11) with Chrome, a terminal, and a file manager. The `desktop_*` tools drive it. For web pages, read the `web-browsing` skill first; it is usually cheaper.
+Each sandbox has a 1920x1080 Linux desktop (X11) with Chrome, a terminal, and a file manager. The `desktop_*` tools drive it with screenshots and pixels. For web pages, use the `browser_*` tools instead (read the `web-browsing` skill): they find elements without screenshots.
 
 ## Coordinates
 

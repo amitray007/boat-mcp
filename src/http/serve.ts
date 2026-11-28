@@ -12,6 +12,7 @@ export async function serveHttp(
   version: string
 ): Promise<void> {
   const userAgent = `boat-mcp/${version}`;
+  const capabilities = allCapabilities();
   const handler = createHttpHandler({
     resourceUrl: config.resourceUrl,
     authorizationServer: await fetchAuthorizationServer(config.issuer),
@@ -22,8 +23,8 @@ export async function serveHttp(
       cacheMs: config.tokenCacheMs,
     }),
     apiUrl: config.apiUrl,
-    capabilities: allCapabilities(),
-    skills: await loadBoatSkills(),
+    capabilities,
+    skills: await loadBoatSkills(capabilities),
     presentation: { mode: config.mode, selection: config.selection },
     version,
   });

@@ -2,7 +2,7 @@ import type { Capability } from "./capabilities/types.ts";
 import type { Mode } from "./modes/mode.ts";
 import type { Skill } from "./skills.ts";
 
-const BASICS = `boat runs Ubuntu VMs called sandboxes, each with a desktop and Chrome, billed per second while they run.`;
+const BASICS = `boat runs Ubuntu VMs called sandboxes, each with a desktop and Chrome, billed per second while they run. Sandbox ids look like bx_ab12cd34.`;
 
 const SKILLS_NOTE =
   "Before a task, read the skill that fits it with read_boat_skill({ name }). Skills are short and save many calls:";
@@ -18,6 +18,12 @@ const MODE_NOTES: Readonly<Record<Mode, string>> = {
   code: "The tools are behind search_boat_tools and run_boat_code. Write one script that calls them as `await tools.<name>(args)`, and read the scripts skill first. The skills name the tools and their main arguments; search for anything else.",
 };
 
+const COMMON_LABEL: Readonly<Record<Mode, string>> = {
+  tools: "Common tools:",
+  search: "Common tools, run through call_boat_tool:",
+  code: "Common tools, called inside run_boat_code:",
+};
+
 /** Tools most tasks start with, named so a model knows they exist before it reads a skill. */
 const COMMON = [
   "run_in_fresh_sandbox",
@@ -28,6 +34,7 @@ const COMMON = [
   "write_file",
   "push_folder",
   "read_web_page",
+  "browser_open",
   "show_desktop",
   "delegate_task",
 ];
@@ -47,7 +54,7 @@ export function instructionsFor(
     BASICS,
     skills.length > 0 ? skillIndex(skills) : "",
     MODE_NOTES[mode],
-    common.length > 0 ? `Common tools: ${common.join(", ")}.` : "",
+    common.length > 0 ? `${COMMON_LABEL[mode]} ${common.join(", ")}.` : "",
     RULES,
   ]
     .filter(Boolean)

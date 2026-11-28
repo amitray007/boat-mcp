@@ -80,13 +80,26 @@ const files = await Promise.all(
 return files.map((file, i) => `${paths[i]}: ${file.content.length} chars`);
 ```
 
-Desktop steps with one screenshot at the end:
+Fill a web form in one script:
 
 ```js
-await tools.desktop_hotkey({ sandboxId, keys: ["ctrl", "l"] });
-await tools.desktop_type_text({ sandboxId, text: "https://example.com\n" });
-await sleep(3000);
-return await tools.desktop_get_desktop_state({ sandboxId });
+const page = await tools.browser_open({
+  sandboxId,
+  url: "https://example.com/signup",
+});
+const ref = (label) =>
+  page.elements
+    .split("\n")
+    .find((line) => line.includes(label))
+    ?.match(/\[(e\d+)\]/)?.[1];
+await tools.browser_type({
+  sandboxId,
+  ref: ref("Email"),
+  text: "ada@example.com",
+});
+await tools.browser_click({ sandboxId, label: "Sign up" });
+await tools.browser_wait({ sandboxId, text: "Thank you" });
+return (await tools.browser_snapshot({ sandboxId, maxText: 500 })).text;
 ```
 
 ## Finding tools

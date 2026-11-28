@@ -16,12 +16,12 @@ export const TOOLSETS = [
   "webhooks",
   "telemetry",
   "api_keys",
+  "browser",
   "computer",
 ] as const;
 
 export type Toolset = (typeof TOOLSETS)[number];
 
-/** What a client loads when it names no toolsets: everyday sandbox work. */
 interface CatalogEntry {
   name: string;
   toolset: Toolset;

@@ -154,8 +154,9 @@ async function start(
     return { error: errorResult("Pass the task for the agent.") };
   }
   const { api, progress } = context;
-  let sandboxId =
+  const given =
     typeof input.sandboxId === "string" ? input.sandboxId : undefined;
+  let sandboxId = given;
   if (!sandboxId) {
     await progress("Creating a sandbox");
     const created = await api.call(operation("create"), {
@@ -167,6 +168,21 @@ async function start(
       return { error: toToolResult(created) };
     }
   }
+  const created = given ? undefined : sandboxId;
+  // A sandbox this call created is deleted when the task cannot start, so a failure costs nothing.
+  const fail = async (
+    result: ApiResult
+  ): Promise<{ error: CallToolResult }> => {
+    const error = toToolResult(result);
+    if (created) {
+      await api.call(operation("deleteSandbox"), { sandboxId: created });
+      error.content.push({
+        type: "text",
+        text: "Deleted the sandbox this call created.",
+      });
+    }
+    return { error };
+  };
   const folder = folderOf(input);
   const files = (input.files ?? []) as { path: string; content: string }[];
   // Only path and content from each entry, so a stray field cannot redirect the write.
@@ -188,7 +204,7 @@ async function start(
     (result) => !result.ok || exitCodeOf(result) > 0
   );
   if (failed) {
-    return { error: toToolResult(failed) };
+    return fail(failed);
   }
   await progress("Sending the task to the agent");
   const prompted = await api.call(operation("prompt"), {
@@ -200,7 +216,7 @@ async function start(
   });
   const promptId = jsonOf(prompted)?.promptId;
   if (typeof promptId !== "string") {
-    return { error: toToolResult(prompted) };
+    return fail(prompted);
   }
   // The marker, renamed after the prompt, lets a later call find the files the agent changed.
   await api.call(operation("command"), {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createBoatApi } from "../src/boat-api.ts";
+import { createBoatApi, withCreateLabels } from "../src/boat-api.ts";
 import type { ApiResult } from "../src/boat-api.ts";
+import { loadStdioConfig } from "../src/config.ts";
 import { operations } from "../src/generated/operations.ts";
 import type { Operation } from "../src/operation.ts";
 
@@ -165,3 +166,28 @@ function operation(id: string): Operation {
 function jsonResponse(status: number, body: unknown): Response {
   return Response.json(body, { status });
 }
+
+describe(withCreateLabels, () => {
+  it("adds the configured labels to creates only, next to the caller's", async () => {
+    const sent: { id: string; input: Record<string, unknown> }[] = [];
+    const api = withCreateLabels(
+      {
+        call: (sentOperation, input) => {
+          sent.push({ id: sentOperation.id, input });
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            body: { kind: "empty" },
+          } as ApiResult);
+        },
+      },
+      loadStdioConfig({ BOAT_MCP_LABELS: "team=growth, run = 7" }).labels
+    );
+    await api.call(operation("create"), { labels: { purpose: "demo" } });
+    await api.call(operation("listWebhooks"), {});
+    expect(sent.map((request) => request.input.labels)).toStrictEqual([
+      { team: "growth", run: "7", purpose: "demo" },
+      undefined,
+    ]);
+  });
+});
