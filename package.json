@@ -1,6 +1,6 @@
 {
   "name": "boat-mcp",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "MCP server for boat.dev: every boat API operation as a tool, over stdio or Streamable HTTP with OAuth.",
   "keywords": [
     "boat",
