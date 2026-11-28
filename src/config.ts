@@ -126,7 +126,7 @@ function loadPresentation(env: Env): Presentation {
     ? parseToolsets(env.BOAT_MCP_TOOLSETS)
     : undefined;
   return {
-    mode: parseMode(env.BOAT_MCP_MODE ?? "tools"),
+    mode: parseMode(env.BOAT_MCP_MODE ?? "code"),
     selection: {
       toolsets: configured ?? DEFAULT_TOOLSETS,
       allowed: configured ?? TOOLSETS,

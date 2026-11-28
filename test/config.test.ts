@@ -64,3 +64,9 @@ describe(fileLocation, () => {
     ).toThrow("percent-encoding");
   });
 });
+
+describe(loadStdioConfig, () => {
+  it("defaults to code mode", () => {
+    expect(loadStdioConfig({ BOAT_API_KEY: "k" }).mode).toBe("code");
+  });
+});
