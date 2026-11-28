@@ -23,7 +23,7 @@ const LIMITS: ScriptLimits = {
 };
 const MAX_IMAGES = 10;
 
-const EXECUTE_DESCRIPTION = `Run JavaScript that calls boat tools, to do several steps in one go. Find tools and their input schemas with search_tools first.
+const EXECUTE_DESCRIPTION = `Run JavaScript that calls boat tools, to do several steps in one go. Find tools and their input schemas with search_boat_tools first.
 
 The code is the body of an async function. Call a tool with \`await tools.<name>(args)\`; it returns the tool's JSON result and throws if the tool fails. Use console.log for notes, \`await sleep(ms)\` to wait (up to 60 seconds at a time), and \`return\` a final value. Images from tools come back as { image: n } and are attached to the result. Limits: ${LIMITS.timeoutMs / 1000} seconds, ${LIMITS.cpuMs / 1000} seconds of script CPU time, ${LIMITS.maxCalls} tool calls, ${MAX_IMAGES} images, no network or file access except through tools.
 
@@ -45,7 +45,7 @@ const EXECUTE_INPUT = fromJsonSchema<{ code: string }>({
   required: ["code"],
 } as JsonSchemaType);
 
-/** Code mode: search_tools to learn the tools, execute_code to run a script that calls them. */
+/** Code mode: search_boat_tools to learn the tools, run_boat_code to run a script that calls them. */
 export function registerCodeMode(
   server: McpServer,
   api: BoatApi,
@@ -57,10 +57,10 @@ export function registerCodeMode(
   registerSearchTool(
     server,
     capabilities,
-    "Then call them from execute_code as tools.<name>(args)."
+    "Then call them from run_boat_code as tools.<name>(args)."
   );
   server.registerTool(
-    "execute_code",
+    "run_boat_code",
     {
       title: "Run a script against boat",
       description: EXECUTE_DESCRIPTION,

@@ -46,20 +46,20 @@ const CALL_INPUT = fromJsonSchema<{
 }>({
   type: "object",
   properties: {
-    name: { type: "string", description: "Tool name from search_tools." },
+    name: { type: "string", description: "Tool name from search_boat_tools." },
     arguments: { type: "object", description: "Arguments for the tool." },
   },
   required: ["name"],
 } as JsonSchemaType);
 
-/** Registers search_tools, which finds capabilities and returns their full input schemas. */
+/** Registers search_boat_tools, which finds capabilities and returns their full input schemas. */
 export function registerSearchTool(
   server: McpServer,
   capabilities: readonly Capability[],
   usage: string
 ): void {
   server.registerTool(
-    "search_tools",
+    "search_boat_tools",
     {
       title: "Search boat tools",
       description: `Find the boat tools that fit a task. Returns each tool's name, description, input type, and result type. ${usage}`,
@@ -80,7 +80,7 @@ export function registerSearchTool(
 
 const MAX_DESCRIPTION = 600;
 
-/** What search_tools says about one tool: its input and result as short types, not schemas. */
+/** What search_boat_tools says about one tool: its input and result as short types, not schemas. */
 function searchResult(capability: Capability): Record<string, unknown> {
   const { description } = capability;
   return {
@@ -97,7 +97,7 @@ function searchResult(capability: Capability): Record<string, unknown> {
   };
 }
 
-/** Search mode: search_tools to find a tool, call_tool to run it. */
+/** Search mode: search_boat_tools to find a tool, call_boat_tool to run it. */
 export function registerSearchMode(
   server: McpServer,
   api: BoatApi,
@@ -106,13 +106,13 @@ export function registerSearchMode(
   const byName = new Map(
     capabilities.map((capability) => [capability.name, capability])
   );
-  registerSearchTool(server, capabilities, "Then run one with call_tool.");
+  registerSearchTool(server, capabilities, "Then run one with call_boat_tool.");
   server.registerTool(
-    "call_tool",
+    "call_boat_tool",
     {
       title: "Call a boat tool",
       description:
-        "Run a tool found with search_tools. Pass its exact name and arguments that match its input schema. Ask the user before running a destructive tool.",
+        "Run a tool found with search_boat_tools. Pass its exact name and arguments that match its input schema. Ask the user before running a destructive tool.",
       inputSchema: CALL_INPUT,
       annotations: {
         readOnlyHint: false,

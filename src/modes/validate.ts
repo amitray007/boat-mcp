@@ -27,7 +27,9 @@ export async function resolveCall(
 ): Promise<{ capability: Capability } | { problem: string }> {
   const capability = byName.get(name);
   if (!capability) {
-    return { problem: `No tool named ${name}. Use search_tools to find one.` };
+    return {
+      problem: `No tool named ${name}. Use search_boat_tools to find one.`,
+    };
   }
   const problems = await inputProblems(capability, input);
   return problems

@@ -41,8 +41,8 @@ Set `BOAT_MCP_MODE`, or add `?mode=` to the hosted URL.
 
 | Mode | Tools the client sees | Best for |
 | --- | --- | --- |
-| `code` (default) | `search_tools` and `execute_code` | Most clients: reaches all 155 tools and does several steps in one call; scripts run in a QuickJS sandbox |
-| `search` | `search_tools` and `call_tool` | Clients that should call one tool at a time |
+| `code` (default) | `search_boat_tools` and `run_boat_code` | Most clients: reaches all 155 tools and does several steps in one call; scripts run in a QuickJS sandbox |
+| `search` | `search_boat_tools` and `call_boat_tool` | Clients that should call one tool at a time |
 | `tools` | The selected toolsets, one tool each | Clients with room for many tools |
 
 ## Toolsets

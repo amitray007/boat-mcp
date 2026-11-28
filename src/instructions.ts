@@ -13,8 +13,8 @@ const BASICS = `boat runs full Ubuntu VMs called sandboxes, billed per second wh
 
 const MODE_NOTES: Readonly<Record<Exclude<Mode, "tools">, string>> = {
   search:
-    "The tools are behind search_tools and call_tool. Call a common tool below directly; search for anything else.",
-  code: "The tools are behind search_tools and execute_code. Write one script that calls the tools as `await tools.<name>(args)`. The common tools below need no search; use search_tools for the rest and for full argument details.",
+    "The tools are behind search_boat_tools and call_boat_tool. Call a common tool below directly; search for anything else.",
+  code: "The tools are behind search_boat_tools and run_boat_code. Write one script that calls the tools as `await tools.<name>(args)`. The common tools below need no search; use search_boat_tools for the rest and for full argument details.",
 };
 
 /** Tools most tasks need, listed in the instructions so a model can skip the first search. */
