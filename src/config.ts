@@ -14,6 +14,8 @@ export interface HttpConfig {
   toolsets: readonly Toolset[];
   resourceUrl: URL;
   issuer: string;
+  /** OAuth scopes the server asks clients to request. */
+  scopes: string[];
   host: string;
   port: number;
   tokenCacheMs: number;
@@ -22,6 +24,25 @@ export interface HttpConfig {
 const DEFAULTS = {
   apiUrl: "https://boat.dev/api/v1",
   issuer: "https://boat.dev",
+  // Everyday sandbox work; deletes are limited to sandboxes the client created.
+  scopes: [
+    "account.read",
+    "sandbox.read",
+    "sandbox.create",
+    "sandbox.update",
+    "sandbox.stop",
+    "sandbox.resume",
+    "sandbox.fork",
+    "sandbox.delete-own",
+    "agent.prompt",
+    "exec",
+    "file.read",
+    "file.write",
+    "desktop",
+    "host",
+    "snapshot.read",
+    "snapshot.write",
+  ],
   host: "0.0.0.0",
   port: 3000,
   tokenCacheSeconds: 60,
@@ -51,6 +72,8 @@ export function loadHttpConfig(env: Env): HttpConfig {
       )
     ),
     issuer: env.BOAT_OAUTH_ISSUER ?? DEFAULTS.issuer,
+    scopes:
+      env.BOAT_MCP_SCOPES?.split(/[\s,]+/u).filter(Boolean) ?? DEFAULTS.scopes,
     host: env.HOST ?? DEFAULTS.host,
     port: positiveInteger(env, "PORT", DEFAULTS.port),
     tokenCacheMs:

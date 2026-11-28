@@ -26,6 +26,7 @@ describe(createHttpHandler, () => {
     expect(response.status).toBe(200);
     const metadata = (await response.json()) as Record<string, unknown>;
     expect(metadata.resource).toBe("https://mcp.example.test/mcp");
+    expect(metadata.scopes_supported).toStrictEqual(["sandbox.read", "exec"]);
     expect(metadata.authorization_servers).toStrictEqual([
       "https://auth.example.test",
     ]);
@@ -104,6 +105,7 @@ function handle(request: Request): Promise<Response> {
       fetch: fakeBoat().fetch,
     }),
     apiUrl: "https://boat.test/api/v1",
+    scopes: ["sandbox.read", "exec"],
     tools: selectApiTools(["account"]),
     version: "0.0.0-test",
   });

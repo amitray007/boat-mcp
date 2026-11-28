@@ -79,6 +79,7 @@ The server is an OAuth resource server. Clients discover boat.dev as the authori
 | `BOAT_MCP_PUBLIC_URL` | required | Public URL of the MCP endpoint |
 | `PORT` | `3000` |  |
 | `BOAT_MCP_TOOLSETS` | defaults |  |
+| `BOAT_MCP_SCOPES` | everyday sandbox set | Scopes clients request at sign-in |
 | `BOAT_OAUTH_ISSUER` | `https://boat.dev` |  |
 | `BOAT_API_URL` | `https://boat.dev/api/v1` |  |
 | `BOAT_MCP_TOKEN_CACHE_SECONDS` | `60` | How long a checked token is trusted |

@@ -14,6 +14,7 @@ export async function serveHttp(
   const handler = createHttpHandler({
     resourceUrl: config.resourceUrl,
     authorizationServer: await fetchAuthorizationServer(config.issuer),
+    scopes: config.scopes,
     verifier: createBoatTokenVerifier({
       apiUrl: config.apiUrl,
       userAgent,

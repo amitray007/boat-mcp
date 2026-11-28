@@ -20,6 +20,8 @@ export interface HttpHandlerOptions {
   /** RFC 8414 metadata of the authorization server that issues boat tokens. */
   authorizationServer: OAuthMetadata;
   verifier: OAuthTokenVerifier;
+  /** Scopes advertised to clients, which request them at sign-in. */
+  scopes: string[];
   apiUrl: string;
   tools: readonly ApiTool[];
   version: string;
@@ -38,7 +40,7 @@ export function createHttpHandler(
     oauthMetadata: options.authorizationServer,
     resourceServerUrl: options.resourceUrl,
     resourceName: "boat",
-    scopesSupported: options.authorizationServer.scopes_supported,
+    scopesSupported: options.scopes,
   };
   const authenticate = requireBearerAuth({
     verifier: options.verifier,
