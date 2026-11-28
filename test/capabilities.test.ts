@@ -474,3 +474,29 @@ function capability(name: string): Capability {
   }
   return found;
 }
+
+describe("run_command hints", () => {
+  it("warns that a process put in the background will stop", async () => {
+    const api = recordingApi({
+      command: json({ exitCode: 0, stdout: "200", stderr: "" }),
+    });
+    const background = await capability("run_command").run(context(api), {
+      sandboxId: "bx_1",
+      command: "nohup python3 -m http.server 8000 > /tmp/log 2>&1 & sleep 1",
+    });
+    const plain = await capability("run_command").run(context(api), {
+      sandboxId: "bx_1",
+      command: "make && make test",
+    });
+    const [warned, quiet] = [background, plain].map(
+      (result) =>
+        JSON.parse((result.content[0] as { text: string }).text) as {
+          warning?: string;
+        }
+    );
+    expect([warned?.warning, quiet?.warning]).toStrictEqual([
+      expect.stringContaining("detached: true"),
+      undefined,
+    ]);
+  });
+});
