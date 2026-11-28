@@ -94,13 +94,14 @@ function runInFreshSandbox(): Capability {
       if (!id) {
         return toToolResult(created);
       }
-      try {
-        return await runCommandIn(api, id, input, progress);
-      } finally {
-        if (!input.keep) {
-          await api.call(operation("deleteSandbox"), { sandboxId: id });
-        }
-      }
+      const result = await runCommandIn(api, id, input, progress);
+      return input.keep
+        ? result
+        : withDeletion(
+            result,
+            await api.call(operation("deleteSandbox"), { sandboxId: id }),
+            id
+          );
     },
   };
 }
@@ -113,8 +114,9 @@ async function runCommandIn(
 ): Promise<CallToolResult> {
   const files = (input.files ?? []) as { path: string; content: string }[];
   const writes = await Promise.all(
-    files.map((file) =>
-      api.call(operation("writeFile"), { sandboxId: id, ...file })
+    // Only path and content: a stray sandboxId in a file entry must not redirect the write.
+    files.map(({ path, content }) =>
+      api.call(operation("writeFile"), { sandboxId: id, path, content })
     )
   );
   const failedWrite = writes.find((written) => !written.ok);
@@ -271,40 +273,102 @@ function cleanupSandboxes(): Capability {
       openWorldHint: true,
     },
     run: async ({ api }, input) => {
-      const listed = await api.call(operation("sandboxes"), {
-        label: `${MANAGED_LABEL.key}=${MANAGED_LABEL.value}`,
-      });
-      if (!listed.ok || listed.body.kind !== "json") {
-        return toToolResult(listed);
+      const owner = await currentUserId(api);
+      if (!owner.ok) {
+        return toToolResult(owner.result);
       }
-      const sandboxes =
-        (
-          listed.body.value as {
-            sandboxes?: { id: string; name?: string; state?: string }[];
-          }
-        ).sandboxes ?? [];
+      const listed = await listManaged(api);
+      if (!listed.ok) {
+        return toToolResult(listed.result);
+      }
+      // In an organization the label is shared, so act only on sandboxes this user created.
+      const mine = listed.sandboxes.filter(
+        (sandbox) => sandbox.createdById === owner.id
+      );
       if (input.dryRun !== false) {
         return jsonResult({
           dryRun: true,
-          sandboxes: sandboxes.map(({ id, name, state }) => ({
-            id,
-            name,
-            state,
-          })),
+          sandboxes: mine.map(({ id, name, state }) => ({ id, name, state })),
         });
       }
       const action = input.action === "delete" ? "deleteSandbox" : "stop";
       const results = await Promise.all(
-        sandboxes.map(({ id }) =>
-          api.call(operation(action), { sandboxId: id })
-        )
+        mine.map(({ id }) => api.call(operation(action), { sandboxId: id }))
       );
-      const outcomes = sandboxes.map(({ id }, index) => ({
+      const outcomes = mine.map(({ id }, index) => ({
         id,
         ok: results[index]?.ok === true,
       }));
       return jsonResult({ action: input.action ?? "stop", outcomes });
     },
+  };
+}
+
+interface ManagedSandbox {
+  id: string;
+  name?: string;
+  state?: string;
+  createdById?: string;
+}
+
+type Listing =
+  | { ok: true; sandboxes: ManagedSandbox[] }
+  | { ok: false; result: ApiResult };
+
+/** Every sandbox with the managed label, following the list's pages. */
+async function listManaged(
+  api: BoatApi,
+  cursor?: string,
+  found: ManagedSandbox[] = []
+): Promise<Listing> {
+  const result = await api.call(operation("sandboxes"), {
+    label: `${MANAGED_LABEL.key}=${MANAGED_LABEL.value}`,
+    limit: 100,
+    ...(cursor ? { cursor } : {}),
+  });
+  if (!result.ok || result.body.kind !== "json") {
+    return { ok: false, result };
+  }
+  const page = result.body.value as {
+    sandboxes?: ManagedSandbox[];
+    pageInfo?: { hasMore?: boolean; nextCursor?: string };
+  };
+  const sandboxes = [...found, ...(page.sandboxes ?? [])];
+  return page.pageInfo?.hasMore && page.pageInfo.nextCursor
+    ? listManaged(api, page.pageInfo.nextCursor, sandboxes)
+    : { ok: true, sandboxes };
+}
+
+async function currentUserId(
+  api: BoatApi
+): Promise<{ ok: true; id: string } | { ok: false; result: ApiResult }> {
+  const result = await api.call(operation("me"), {});
+  const id =
+    result.ok && result.body.kind === "json"
+      ? (result.body.value as { user?: { id?: string } }).user?.id
+      : undefined;
+  return id ? { ok: true, id } : { ok: false, result };
+}
+
+/** Adds a warning to a fresh-sandbox result when its sandbox could not be deleted. */
+function withDeletion(
+  result: CallToolResult,
+  deleted: ApiResult,
+  id: string
+): CallToolResult {
+  if (deleted.ok) {
+    return result;
+  }
+  const reason = deleted.error.message;
+  return {
+    ...result,
+    content: [
+      ...result.content,
+      {
+        type: "text",
+        text: `Warning: sandbox ${id} could not be deleted (${reason}). Delete it with delete_sandbox.`,
+      },
+    ],
   };
 }
 

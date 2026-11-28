@@ -6,7 +6,10 @@ import type { Capability } from "./types.ts";
 import { workflowCapabilities } from "./workflows.ts";
 
 export interface Selection {
+  /** Toolsets offered as tools in tools mode. Always within `allowed`. */
   toolsets: readonly Toolset[];
+  /** Toolsets the operator allows in any mode. Search and code modes offer all of them. */
+  allowed: readonly Toolset[];
   /** Offer only capabilities marked read-only. */
   readOnly: boolean;
 }

@@ -24,7 +24,7 @@ export interface ServerOptions {
 
 /**
  * Builds a server for one token. Tools mode offers the selected toolsets as tools. Search and
- * code modes offer every toolset behind two tools, which keeps the tool list short.
+ * code modes offer every allowed toolset behind two tools, which keeps the tool list short.
  */
 export function createServer({
   api,
@@ -46,7 +46,7 @@ export function createServer({
   } else {
     const everything = selectCapabilities(capabilities, {
       ...selection,
-      toolsets: allToolsets(capabilities),
+      toolsets: selection.allowed,
     });
     (mode === "search" ? registerSearchMode : registerCodeMode)(
       server,
@@ -57,10 +57,4 @@ export function createServer({
   registerDesktopApp(server);
   registerFileResources(server, api);
   return server;
-}
-
-function allToolsets(
-  capabilities: readonly Capability[]
-): Selection["toolsets"] {
-  return [...new Set(capabilities.map((capability) => capability.toolset))];
 }

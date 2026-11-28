@@ -1,4 +1,4 @@
-import { getQuickJS, shouldInterruptAfterDeadline } from "quickjs-emscripten";
+import { getQuickJS } from "quickjs-emscripten";
 import type {
   QuickJSContext,
   QuickJSDeferredPromise,
@@ -7,9 +7,16 @@ import type {
 } from "quickjs-emscripten";
 
 export interface ScriptLimits {
+  /** Wall-clock time for the whole script, tool calls included. */
   timeoutMs: number;
+  /**
+   * CPU time the script's own code may use, summed over every time it runs between tool calls.
+   * QuickJS runs on the server's event loop, so this bounds how long one script can stall it.
+   */
+  cpuMs: number;
   memoryBytes: number;
   maxCalls: number;
+  maxLogs: number;
 }
 
 export interface ScriptOutcome {
@@ -22,6 +29,8 @@ export interface ScriptOutcome {
 /** Answers one `await tools.<name>(args)` call from the script. Throw to reject it in the script. */
 export type HostCall = (name: string, args: unknown) => Promise<unknown>;
 
+const MAX_LOG_CHARS = 2000;
+
 // The script sees `tools` and `console`. Each tool call crosses into the host as JSON text.
 const PRELUDE = `
 const console = { log: (...parts) => __log(parts.map((part) => typeof part === "string" ? part : JSON.stringify(part)).join(" ")) };
@@ -32,10 +41,18 @@ const tools = new Proxy({}, { get: (_, name) => async (args = {}) => JSON.parse(
 interface Session {
   runtime: QuickJSRuntime;
   vm: QuickJSContext;
+  limits: ScriptLimits;
   logs: string[];
-  /** Handles to dispose at the end, even when the script times out mid-call. */
+  droppedLogs: number;
+  /** Handles to dispose at the end, even when the script stops mid-call. */
   handles: { alive: boolean; dispose: () => void }[];
   calls: number;
+  cpuUsed: number;
+  /** When the current run of script code started, or undefined while the host has control. */
+  sliceStart?: number;
+  /** Rejects when the script must stop: out of time or out of CPU. */
+  stopped: PromiseWithResolvers<never>;
+  stopReason?: string;
 }
 
 /**
@@ -50,24 +67,38 @@ export async function runScript(
 ): Promise<ScriptOutcome> {
   const quickjs = await getQuickJS();
   const runtime = quickjs.newRuntime();
-  const deadline = Date.now() + limits.timeoutMs;
   runtime.setMemoryLimit(limits.memoryBytes);
-  runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
   const session: Session = {
     runtime,
     vm: runtime.newContext(),
+    limits,
     logs: [],
+    droppedLogs: 0,
     handles: [],
     calls: 0,
+    cpuUsed: 0,
+    stopped: Promise.withResolvers<never>(),
   };
+  // The race in evaluate may finish first; this keeps a later stop from being an unhandled rejection.
+  session.stopped.promise.catch(ignore);
+  const deadline = Date.now() + limits.timeoutMs;
+  runtime.setInterruptHandler(() => shouldStop(session, deadline));
+  const timer = setTimeout(
+    () => stop(session, "The script ran out of time."),
+    limits.timeoutMs
+  );
 
   try {
-    installHostFunctions(session, call, limits.maxCalls);
-    return await evaluate(session, code, deadline);
+    installHostFunctions(session, call);
+    return await evaluate(session, code);
   } catch (error) {
-    return { logs: session.logs, error: messageOf(error) };
+    return {
+      logs: logsOf(session),
+      error: session.stopReason ?? messageOf(error),
+    };
   } finally {
-    // Handles still alive after a timeout would make the runtime abort on dispose.
+    clearTimeout(timer);
+    // Handles still alive after a stop would make the runtime abort on dispose.
     for (const handle of session.handles) {
       if (handle.alive) {
         handle.dispose();
@@ -78,14 +109,51 @@ export async function runScript(
   }
 }
 
-function installHostFunctions(
-  session: Session,
-  call: HostCall,
-  maxCalls: number
-): void {
-  const { vm } = session;
+/** Called by QuickJS while script code runs. Returning true throws an uncatchable interrupt. */
+function shouldStop(session: Session, deadline: number): boolean {
+  if (session.stopReason) {
+    return true;
+  }
+  if (session.sliceStart === undefined) {
+    return false;
+  }
+  const used = session.cpuUsed + (performance.now() - session.sliceStart);
+  if (used > session.limits.cpuMs) {
+    stop(
+      session,
+      `The script used more than ${session.limits.cpuMs} ms of CPU.`
+    );
+  } else if (Date.now() > deadline) {
+    stop(session, "The script ran out of time.");
+  }
+  return session.stopReason !== undefined;
+}
+
+function stop(session: Session, reason: string): void {
+  session.stopReason ??= reason;
+  session.stopped.reject(new Error(session.stopReason));
+}
+
+/** Runs script code, counting the time against the CPU budget. */
+function inVm<T>(session: Session, enter: () => T): T {
+  session.sliceStart = performance.now();
+  try {
+    return enter();
+  } finally {
+    session.cpuUsed += performance.now() - session.sliceStart;
+    session.sliceStart = undefined;
+  }
+}
+
+/** Runs queued promise jobs: resolvePromise and settled tool calls continue only through these. */
+function pumpJobs(session: Session): void {
+  inVm(session, () => session.runtime.executePendingJobs()).dispose();
+}
+
+function installHostFunctions(session: Session, call: HostCall): void {
+  const { vm, limits } = session;
   defineFunction(vm, "__log", (text) => {
-    session.logs.push(vm.getString(text));
+    addLog(session, vm.getString(text));
     return vm.undefined;
   });
   defineFunction(vm, "__call", (nameHandle, argsHandle) => {
@@ -93,9 +161,9 @@ function installHostFunctions(
     const deferred = vm.newPromise();
     session.handles.push(deferred);
     const answer =
-      session.calls > maxCalls
+      session.calls > limits.maxCalls
         ? Promise.reject(
-            new Error(`More than ${maxCalls} tool calls in one script.`)
+            new Error(`More than ${limits.maxCalls} tool calls in one script.`)
           )
         : call(
             vm.getString(nameHandle),
@@ -104,7 +172,25 @@ function installHostFunctions(
     settleFromHost(session, deferred, answer).catch(neverRejects);
     return deferred.handle;
   });
-  vm.unwrapResult(vm.evalCode(PRELUDE)).dispose();
+  inVm(session, () => vm.unwrapResult(vm.evalCode(PRELUDE))).dispose();
+}
+
+function addLog(session: Session, text: string): void {
+  if (session.logs.length >= session.limits.maxLogs) {
+    session.droppedLogs += 1;
+    return;
+  }
+  session.logs.push(
+    text.length > MAX_LOG_CHARS
+      ? `${text.slice(0, MAX_LOG_CHARS)}... (cut)`
+      : text
+  );
+}
+
+function logsOf(session: Session): string[] {
+  return session.droppedLogs > 0
+    ? [...session.logs, `(${session.droppedLogs} more log lines dropped)`]
+    : session.logs;
 }
 
 /** Settles a script-side promise with the host's answer. Never rejects. */
@@ -121,44 +207,51 @@ async function settleFromHost(
     text = messageOf(error);
     failed = true;
   }
-  const { vm, runtime } = session;
-  if (!vm.alive || !deferred.alive) {
+  const { vm } = session;
+  if (!vm.alive || !deferred.alive || session.stopReason) {
     return;
   }
   const handle = failed ? vm.newError(text) : vm.newString(text);
   (failed ? deferred.reject : deferred.resolve)(handle);
   handle.dispose();
-  runtime.executePendingJobs();
+  pumpJobs(session);
 }
 
 async function evaluate(
   session: Session,
-  code: string,
-  deadline: number
+  code: string
 ): Promise<ScriptOutcome> {
-  const { vm, runtime, logs } = session;
-  const promiseHandle = vm.unwrapResult(
-    vm.evalCode(`(async () => {\n${code}\n})()`)
-  );
-  session.handles.push(promiseHandle);
-  const resolved = vm.resolvePromise(promiseHandle);
-  // resolvePromise settles through a queued job, which runs only when the jobs are pumped.
-  runtime.executePendingJobs();
-  const settled = await withTimeout(resolved, deadline);
-  if (settled.error) {
-    const error = vm.dump(settled.error) as { message?: string } | string;
-    settled.error.dispose();
-    return {
-      logs,
-      error:
-        typeof error === "string"
-          ? error
-          : (error.message ?? JSON.stringify(error)),
-    };
+  const { vm } = session;
+  // The script reports its own end through __finish. Waiting with vm.resolvePromise instead
+  // would leave host callbacks attached to a stopped script, which the runtime cannot free.
+  const finished = Promise.withResolvers<ScriptOutcome>();
+  defineFunction(vm, "__finish", (ok, value) => {
+    finished.resolve(
+      vm.getNumber(ok) === 1
+        ? { logs: logsOf(session), value: vm.dump(value) as unknown }
+        : {
+            logs: logsOf(session),
+            error: session.stopReason ?? errorText(vm.dump(value)),
+          }
+    );
+    return vm.undefined;
+  });
+  inVm(session, () =>
+    vm.unwrapResult(
+      vm.evalCode(
+        `(async () => {\n${code}\n})().then((value) => __finish(1, value), (error) => __finish(0, error));`
+      )
+    )
+  ).dispose();
+  pumpJobs(session);
+  return await Promise.race([finished.promise, session.stopped.promise]);
+}
+
+function errorText(error: unknown): string {
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return String(error.message);
   }
-  const value = vm.dump(settled.value) as unknown;
-  settled.value.dispose();
-  return { logs, value };
+  return typeof error === "string" ? error : JSON.stringify(error);
 }
 
 function defineFunction(
@@ -171,24 +264,12 @@ function defineFunction(
   handle.dispose();
 }
 
-async function withTimeout<T>(
-  promise: Promise<T>,
-  deadline: number
-): Promise<T> {
-  const { promise: timeout, reject } = Promise.withResolvers<never>();
-  const timer = setTimeout(
-    () => reject(new Error("The script ran out of time.")),
-    Math.max(0, deadline - Date.now())
-  );
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function ignore(): void {
+  // Intentionally empty: see the comment where it is used.
 }
 
 /** settleFromHost catches the host's errors itself, so anything here is a bug worth logging. */

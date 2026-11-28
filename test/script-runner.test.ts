@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { runScript } from "../src/modes/script-runner.ts";
 
-const LIMITS = { timeoutMs: 5000, memoryBytes: 32 * 1024 * 1024, maxCalls: 3 };
+const LIMITS = {
+  timeoutMs: 5000,
+  cpuMs: 1000,
+  memoryBytes: 32 * 1024 * 1024,
+  maxCalls: 3,
+  maxLogs: 5,
+};
 
 describe(runScript, () => {
   it("returns the script's value and its logs", async () => {
@@ -53,9 +59,40 @@ describe(runScript, () => {
     const outcome = await runScript(
       "while (true) {}",
       () => Promise.resolve(null),
-      { ...LIMITS, timeoutMs: 200 }
+      { ...LIMITS, timeoutMs: 200, cpuMs: 10_000 }
     );
-    expect(outcome.error).toBeDefined();
+    expect(outcome.error).toBe("The script ran out of time.");
+  });
+
+  it("stops a busy script after its CPU budget, counted across tool calls", async () => {
+    const started = Date.now();
+    const outcome = await runScript(
+      "for (;;) { const end = Date.now() + 100; while (Date.now() < end) {} await tools.ping(); }",
+      () => Promise.resolve(true),
+      { ...LIMITS, cpuMs: 300, maxCalls: 100 }
+    );
+    expect(outcome.error).toBe("The script used more than 300 ms of CPU.");
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("stops cleanly when time runs out while a tool call is pending", async () => {
+    const outcome = await runScript(
+      "await tools.slow(); return 1;",
+      () => Promise.withResolvers<never>().promise,
+      { ...LIMITS, timeoutMs: 100 }
+    );
+    expect(outcome.error).toBe("The script ran out of time.");
+  });
+
+  it("caps the logs it keeps", async () => {
+    const outcome = await runScript(
+      'for (let i = 0; i < 8; i++) console.log("x".repeat(3000));',
+      () => Promise.resolve(null),
+      LIMITS
+    );
+    expect(outcome.logs).toHaveLength(6);
+    expect(outcome.logs[0]).toHaveLength(2000 + "... (cut)".length);
+    expect(outcome.logs.at(-1)).toBe("(3 more log lines dropped)");
   });
 
   it("gives the script no access to the host", async () => {

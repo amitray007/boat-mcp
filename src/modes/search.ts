@@ -33,6 +33,24 @@ const SEARCH_SCHEMA = {
   required: ["query"],
 } as const;
 
+// Built once: the SDK caches compiled schemas by object, and a hosted server registers these per request.
+const SEARCH_INPUT = fromJsonSchema<{
+  query: string;
+  toolset?: string;
+  limit?: number;
+}>(SEARCH_SCHEMA as JsonSchemaType);
+const CALL_INPUT = fromJsonSchema<{
+  name: string;
+  arguments?: Record<string, unknown>;
+}>({
+  type: "object",
+  properties: {
+    name: { type: "string", description: "Tool name from search_tools." },
+    arguments: { type: "object", description: "Arguments for the tool." },
+  },
+  required: ["name"],
+} as JsonSchemaType);
+
 /** Registers search_tools, which finds capabilities and returns their full input schemas. */
 export function registerSearchTool(
   server: McpServer,
@@ -44,11 +62,7 @@ export function registerSearchTool(
     {
       title: "Search boat tools",
       description: `Find the boat tools that fit a task. Returns each tool's name, description, and input schema. ${usage}`,
-      inputSchema: fromJsonSchema<{
-        query: string;
-        toolset?: string;
-        limit?: number;
-      }>(SEARCH_SCHEMA as JsonSchemaType),
+      inputSchema: SEARCH_INPUT,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ query, toolset, limit }) =>
@@ -86,17 +100,7 @@ export function registerSearchMode(
       title: "Call a boat tool",
       description:
         "Run a tool found with search_tools. Pass its exact name and arguments that match its input schema. Ask the user before running a destructive tool.",
-      inputSchema: fromJsonSchema<{
-        name: string;
-        arguments?: Record<string, unknown>;
-      }>({
-        type: "object",
-        properties: {
-          name: { type: "string", description: "Tool name from search_tools." },
-          arguments: { type: "object", description: "Arguments for the tool." },
-        },
-        required: ["name"],
-      } as JsonSchemaType),
+      inputSchema: CALL_INPUT,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,

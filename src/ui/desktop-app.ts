@@ -28,6 +28,7 @@ const HTML = `<!doctype html>
     post({ method: "ui/notifications/size-changed", params: { width: document.body.scrollWidth, height: document.body.scrollHeight } });
   };
   window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
     const message = event.data || {};
     if (message.id === 1 && message.result) post({ method: "ui/notifications/initialized", params: {} });
     if (message.method === "ui/notifications/tool-result") show(message.params);
@@ -35,7 +36,7 @@ const HTML = `<!doctype html>
   post({ id: 1, method: "ui/initialize", params: {
     protocolVersion: "2026-01-26",
     appCapabilities: { availableDisplayModes: ["inline"] },
-    clientInfo: { name: "boat-desktop", version: "1" }
+    appInfo: { name: "boat-desktop", version: "1" }
   } });
 </script>
 </body></html>`;

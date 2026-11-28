@@ -93,31 +93,43 @@ export function loadHttpConfig(env: Env): HttpConfig {
 }
 
 /**
- * A connection's presentation: the server's defaults, overridden by `mode` and `toolsets`
- * query parameters on the MCP URL. Read-only stays as the server set it.
+ * A connection's presentation: the server's defaults, overridden by `mode` and `toolsets` query
+ * parameters on the MCP URL. A connection can narrow the toolsets but not go past what the
+ * operator allows, and it cannot turn off read-only.
  */
 export function presentationFor(
   url: URL,
   defaults: Presentation
 ): Presentation {
   const mode = url.searchParams.get("mode");
-  const toolsets = url.searchParams.get("toolsets");
+  const requested = url.searchParams.get("toolsets");
+  const toolsets = requested
+    ? parseToolsets(requested)
+    : defaults.selection.toolsets;
+  const refused = toolsets.filter(
+    (toolset) => !defaults.selection.allowed.includes(toolset)
+  );
+  if (refused.length > 0) {
+    throw new Error(
+      `This server does not offer the toolset ${refused.join(", ")}.`
+    );
+  }
   return {
     mode: mode ? parseMode(mode) : defaults.mode,
-    selection: {
-      ...defaults.selection,
-      toolsets: toolsets
-        ? parseToolsets(toolsets)
-        : defaults.selection.toolsets,
-    },
+    selection: { ...defaults.selection, toolsets },
   };
 }
 
+/** BOAT_MCP_TOOLSETS both picks the tools-mode toolsets and limits every mode to them. */
 function loadPresentation(env: Env): Presentation {
+  const configured = env.BOAT_MCP_TOOLSETS
+    ? parseToolsets(env.BOAT_MCP_TOOLSETS)
+    : undefined;
   return {
     mode: parseMode(env.BOAT_MCP_MODE ?? "tools"),
     selection: {
-      toolsets: parseToolsets(env.BOAT_MCP_TOOLSETS ?? ""),
+      toolsets: configured ?? DEFAULT_TOOLSETS,
+      allowed: configured ?? TOOLSETS,
       readOnly: env.BOAT_MCP_READ_ONLY === "true",
     },
   };

@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import type {
   CallToolResult,
   ContentBlock,
 } from "@modelcontextprotocol/server";
 
+import type { BoatApi } from "../boat-api.ts";
 import driver from "../generated/cua-driver-tools.json" with { type: "json" };
 import type { JsonObjectSchema } from "../operation.ts";
 import { operation } from "./api.ts";
@@ -10,7 +13,7 @@ import { errorResult, toToolResult } from "./result.ts";
 import type { Capability } from "./types.ts";
 
 // Every boat sandbox runs the Cua Driver daemon on its desktop. These tools reach it with
-// `cua-driver call` through the command API, so they act on the screen `open_desktop` streams.
+// `cua-driver call` through the command API, so they act on the screen `show_desktop` streams.
 const DRIVER = "/opt/ascii/cua-driver/cua-driver";
 const SOCKET = "/run/ascii-cua/driver.sock";
 const CUSTOM_FORMATS = new Set(["uint32", "uint64", "double"]);
@@ -64,9 +67,7 @@ const OFFERED: Readonly<Record<string, string>> = {
 interface DriverTool {
   name: string;
   description: string;
-  inputSchema: Record<string, unknown> & {
-    properties?: Record<string, Record<string, unknown>>;
-  };
+  inputSchema: Record<string, unknown>;
   annotations?: Capability["annotations"];
 }
 
@@ -85,39 +86,102 @@ export function computerCapabilities(): Capability[] {
       description: `On the sandbox desktop: ${tool.description}`,
       toolset: "computer",
       inputSchema: withSandboxId(
-        withoutCustomFormats(tool.inputSchema) as DriverTool["inputSchema"]
+        cleanSchema(tool.inputSchema) as Record<string, unknown>
       ),
       annotations: { ...tool.annotations, openWorldHint: true },
-      run: async ({ api }, input) => {
+      run: ({ api }, input) => {
         const { sandboxId, ...args } = input;
-        const result = await api.call(operation("command"), {
-          sandboxId,
-          command: driverCommand(tool.name, args),
-          timeoutSeconds: 120,
-        });
-        return result.ok && result.body.kind === "json"
-          ? driverResult(result.body.value)
-          : toToolResult(result);
+        return callDriver(api, String(sandboxId), tool.name, args);
       },
     }));
 }
 
-function withSandboxId(schema: DriverTool["inputSchema"]): JsonObjectSchema {
+/**
+ * Runs one driver tool. Arguments go in and output comes back through temporary files, so typed
+ * text, clipboard contents, and screenshots never appear in the command line or output that boat
+ * keeps in the sandbox's command history.
+ */
+async function callDriver(
+  api: BoatApi,
+  sandboxId: string,
+  tool: string,
+  args: Record<string, unknown>
+): Promise<CallToolResult> {
+  const base = `/tmp/boat-mcp-${randomUUID()}`;
+  const written = await api.call(operation("writeFile"), {
+    sandboxId,
+    path: `${base}.json`,
+    content: JSON.stringify(args),
+  });
+  if (!written.ok) {
+    return toToolResult(written);
+  }
+  const ran = await api.call(operation("command"), {
+    sandboxId,
+    command: driverCommand(tool, base),
+    timeoutSeconds: 120,
+  });
+  if (!ran.ok || ran.body.kind !== "json") {
+    return toToolResult(ran);
+  }
+  const output = await api.call(operation("readFile"), {
+    sandboxId,
+    path: `${base}.out`,
+  });
+  await api.call(operation("deleteFile"), { sandboxId, path: `${base}.out` });
+  if (!output.ok || output.body.kind !== "json") {
+    return toToolResult(output);
+  }
+  const { exitCode } = ran.body.value as { exitCode?: number };
+  const { content } = output.body.value as { content?: string };
+  return driverResult(exitCode ?? -1, content ?? "");
+}
+
+/** The shell command for one driver call. It holds only the tool name and temporary paths. */
+export function driverCommand(tool: string, base: string): string {
+  return `${DRIVER} call ${tool} "$(cat ${base}.json)" --socket ${SOCKET} > ${base}.out 2>&1; status=$?; rm -f ${base}.json; exit $status`;
+}
+
+/** Turns a driver call's exit code and output into a tool result, lifting base64 images into image blocks. */
+export function driverResult(exitCode: number, output: string): CallToolResult {
+  if (exitCode !== 0) {
+    return errorResult(
+      `The desktop driver failed (exit ${exitCode}): ${output.trim()}`
+    );
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    return { content: [{ type: "text", text: output }] };
+  }
+  const images: ContentBlock[] = [];
+  const rest = liftImages(parsed, images);
+  return { content: [...images, { type: "text", text: JSON.stringify(rest) }] };
+}
+
+function withSandboxId(schema: Record<string, unknown>): JsonObjectSchema {
   const required = Array.isArray(schema.required)
     ? (schema.required as string[])
     : [];
+  const properties = (schema.properties ??
+    {}) as JsonObjectSchema["properties"];
   return {
     ...schema,
     type: "object",
-    properties: { sandboxId: SANDBOX_ID, ...schema.properties },
+    properties: { sandboxId: SANDBOX_ID, ...properties },
     required: ["sandboxId", ...required],
   };
 }
 
-/** The driver's schemas use formats such as uint64 that JSON Schema validators do not know. */
-function withoutCustomFormats(schema: unknown): unknown {
+/**
+ * Prepares a driver schema for MCP clients: drops formats such as uint64 that JSON Schema
+ * validators do not know, and drops `*_out_file` options, which write files on the sandbox from
+ * tools the driver marks read-only and would bypass the read-only mode.
+ */
+function cleanSchema(schema: unknown): unknown {
   if (Array.isArray(schema)) {
-    return schema.map(withoutCustomFormats);
+    return schema.map(cleanSchema);
   }
   if (typeof schema !== "object" || schema === null) {
     return schema;
@@ -126,44 +190,11 @@ function withoutCustomFormats(schema: unknown): unknown {
     Object.entries(schema)
       .filter(
         ([key, value]) =>
-          !(key === "format" && CUSTOM_FORMATS.has(String(value)))
+          !(key === "format" && CUSTOM_FORMATS.has(String(value))) &&
+          !key.endsWith("_out_file")
       )
-      .map(([key, value]) => [key, withoutCustomFormats(value)])
+      .map(([key, value]) => [key, cleanSchema(value)])
   );
-}
-
-export function driverCommand(
-  tool: string,
-  args: Record<string, unknown>
-): string {
-  return `${DRIVER} call ${tool} ${shellQuote(JSON.stringify(args))} --socket ${SOCKET}`;
-}
-
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
-}
-
-/** Turns a finished `cua-driver call` into a tool result, lifting base64 images into image blocks. */
-export function driverResult(command: unknown): CallToolResult {
-  const { exitCode, stdout, stderr } = command as {
-    exitCode?: number;
-    stdout?: string;
-    stderr?: string;
-  };
-  if (exitCode !== 0) {
-    return errorResult(
-      `The desktop driver failed (exit ${exitCode}): ${(stderr || stdout || "").trim()}`
-    );
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stdout ?? "");
-  } catch {
-    return { content: [{ type: "text", text: stdout ?? "" }] };
-  }
-  const images: ContentBlock[] = [];
-  const rest = liftImages(parsed, images);
-  return { content: [...images, { type: "text", text: JSON.stringify(rest) }] };
 }
 
 function liftImages(value: unknown, images: ContentBlock[]): unknown {

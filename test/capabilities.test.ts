@@ -46,12 +46,62 @@ describe("sandbox creation guards", () => {
     });
     expect(refused.isError).toBeTruthy();
   });
+
+  it("keeps the managed-by label even when the caller passes its own", async () => {
+    const api = recordingApi();
+    await capability("create_sandbox").run(context(api), {
+      labels: { "managed-by": "someone-else" },
+    });
+    expect(api.calls[0]?.input.labels).toStrictEqual({
+      "managed-by": "boat-mcp",
+    });
+  });
+
+  it("asks before forking a sandbox that runs on a large machine", async () => {
+    const api = recordingApi({
+      get: json({ type: "sandbox", sandbox: { id: "bx_1", type: "xlarge" } }),
+    });
+    const refused = await capability("fork_sandbox").run(context(api), {
+      sandboxId: "bx_1",
+    });
+    expect(refused.isError).toBeTruthy();
+    expect(api.calls.map((call) => call.id)).toStrictEqual(["get"]);
+  });
+
+  it("asks before deploying a share code, whose size it cannot know", async () => {
+    const api = recordingApi();
+    const refused = await capability("create_sandbox").run(context(api), {
+      from: "bsh_abc",
+    });
+    expect(refused.isError).toBeTruthy();
+    expect(api.calls).toHaveLength(0);
+  });
+});
+
+describe("run_in_fresh_sandbox", () => {
+  it("writes files only into the sandbox it created", async () => {
+    const api = recordingApi({
+      create: json({ sandbox: { id: "bx_new" } }),
+      command: json({ exitCode: 0, stdout: "ok", stderr: "" }),
+    });
+    await capability("run_in_fresh_sandbox").run(context(api), {
+      command: "cat a.txt",
+      files: [{ path: "a.txt", content: "hi", sandboxId: "bx_victim" }],
+    });
+    const write = api.calls.find((call) => call.id === "writeFile");
+    expect(write?.input).toStrictEqual({
+      sandboxId: "bx_new",
+      path: "a.txt",
+      content: "hi",
+    });
+  });
 });
 
 describe(selectCapabilities, () => {
   it("keeps only read-only capabilities in read-only mode", () => {
     const selected = selectCapabilities(allCapabilities(), {
       toolsets: ["sandboxes"],
+      allowed: ["sandboxes"],
       readOnly: true,
     });
     const names = selected.map((item) => item.name);
@@ -94,19 +144,19 @@ describe(searchCapabilities, () => {
 });
 
 describe("desktop driver bridge", () => {
-  it("quotes arguments for the shell", () => {
-    expect(driverCommand("type_text", { text: "it's" })).toBe(
-      `/opt/ascii/cua-driver/cua-driver call type_text '{"text":"it'\\''s"}' --socket /run/ascii-cua/driver.sock`
+  it("keeps arguments and output out of the command line", () => {
+    expect(driverCommand("type_text", "/tmp/boat-mcp-1")).toBe(
+      '/opt/ascii/cua-driver/cua-driver call type_text "$(cat /tmp/boat-mcp-1.json)" --socket /run/ascii-cua/driver.sock > /tmp/boat-mcp-1.out 2>&1; status=$?; rm -f /tmp/boat-mcp-1.json; exit $status'
     );
   });
 
   it("turns a base64 screenshot into an image block", () => {
-    const stdout = JSON.stringify({
+    const output = JSON.stringify({
       screen_width: 1920,
       screenshot_png_b64: "iVBOR",
       screenshot_mime_type: "image/png",
     });
-    const result = driverResult({ exitCode: 0, stdout, stderr: "" });
+    const result = driverResult(0, output);
     expect(result.content[0]).toStrictEqual({
       type: "image",
       data: "iVBOR",
@@ -122,11 +172,7 @@ describe("desktop driver bridge", () => {
   });
 
   it("reports a failed driver call as a tool error", () => {
-    const result = driverResult({
-      exitCode: 2,
-      stdout: "",
-      stderr: "no such window",
-    });
+    const result = driverResult(2, "no such window");
     expect(result.isError).toBeTruthy();
   });
 });
@@ -142,12 +188,17 @@ interface RecordedCall {
   input: Record<string, unknown>;
 }
 
-function recordingApi(response?: ApiResult) {
+function json(value: unknown): ApiResult {
+  return { ok: true, status: 200, body: { kind: "json", value } };
+}
+
+/** A fake boat API that records calls and answers each operation from `responses`, or OK. */
+function recordingApi(responses: Record<string, ApiResult> = {}) {
   const calls: RecordedCall[] = [];
   const api: BoatApi = {
     call: (operation, input) => {
       calls.push({ id: operation.id, input });
-      return Promise.resolve(response ?? OK);
+      return Promise.resolve(responses[operation.id] ?? OK);
     },
   };
   return Object.assign(api, { calls });

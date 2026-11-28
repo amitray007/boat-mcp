@@ -1,16 +1,12 @@
-import { fromJsonSchema } from "@modelcontextprotocol/server";
-import type { JsonSchemaType } from "@modelcontextprotocol/server";
-
 import type { Capability } from "../capabilities/types.ts";
+import { inputSchemaFor } from "./schemas.ts";
 
 /** Checks input against a capability's schema. Returns the problems, or undefined when it is valid. */
 export async function inputProblems(
   capability: Capability,
   input: unknown
 ): Promise<string | undefined> {
-  const schema = fromJsonSchema<Record<string, unknown>>(
-    capability.inputSchema as JsonSchemaType
-  );
+  const schema = inputSchemaFor(capability.inputSchema);
   const result = await schema["~standard"].validate(input);
   if (!result.issues) {
     return undefined;

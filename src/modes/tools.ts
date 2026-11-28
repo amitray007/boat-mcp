@@ -1,9 +1,9 @@
-import { fromJsonSchema } from "@modelcontextprotocol/server";
-import type { JsonSchemaType, McpServer } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 
 import type { BoatApi } from "../boat-api.ts";
 import type { Capability } from "../capabilities/types.ts";
 import { toRunContext } from "./context.ts";
+import { inputSchemaFor } from "./schemas.ts";
 
 /** Tools mode: every selected capability is its own MCP tool. */
 export function registerCapabilityTools(
@@ -17,9 +17,7 @@ export function registerCapabilityTools(
       {
         title: capability.title,
         description: capability.description,
-        inputSchema: fromJsonSchema<Record<string, unknown>>(
-          capability.inputSchema as JsonSchemaType
-        ),
+        inputSchema: inputSchemaFor(capability.inputSchema),
         annotations: capability.annotations,
         ...(capability.uiResource
           ? { _meta: { ui: { resourceUri: capability.uiResource } } }

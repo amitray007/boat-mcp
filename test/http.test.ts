@@ -109,7 +109,11 @@ function handle(request: Request): Promise<Response> {
     capabilities: allCapabilities(),
     presentation: {
       mode: "tools",
-      selection: { toolsets: ["account"], readOnly: false },
+      selection: {
+        toolsets: ["account"],
+        allowed: ["account"],
+        readOnly: false,
+      },
     },
     version: "0.0.0-test",
   });
