@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/amitray007/boat-mcp/compare/v0.1.4...v0.1.5) (2026-11-28)
+
+
+### Features
+
+* serve boat skills over MCP and fix desktop input, screenshots, and search size ([#10](https://github.com/amitray007/boat-mcp/issues/10)) ([736d6f2](https://github.com/amitray007/boat-mcp/commit/736d6f2f8e56b279d1354ea7c4eea271551b1654))
+
 ## [0.1.4](https://github.com/amitray007/boat-mcp/compare/v0.1.3...v0.1.4) (2026-11-28)
 
 
