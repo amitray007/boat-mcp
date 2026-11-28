@@ -40,6 +40,7 @@
     "e2e": "node --env-file=.env scripts/e2e.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/server": "^2.4.0"
   },
   "devDependencies": {

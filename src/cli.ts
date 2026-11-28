@@ -4,24 +4,51 @@ import { createRequire } from "node:module";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { createBoatApi } from "./boat-api.ts";
-import { DEFAULT_API_URL, parseToolsets } from "./config.ts";
+import { loadHttpConfig, loadStdioConfig } from "./config.ts";
+import { serveHttp } from "./http/serve.ts";
 import { createServer } from "./server.ts";
 import { selectApiTools } from "./tools/api-tools.ts";
 
 const { version } = createRequire(import.meta.url)("../package.json") as {
   version: string;
 };
-const token = process.env.BOAT_API_KEY;
-if (!token) {
-  console.error(
-    "Set BOAT_API_KEY to a boat API key (boat api-key create, or the dashboard)."
-  );
+const USAGE = `Usage:
+  boat-mcp          Serve over stdio. Needs BOAT_API_KEY.
+  boat-mcp serve    Serve Streamable HTTP as an OAuth resource server. Needs BOAT_MCP_PUBLIC_URL.`;
+
+try {
+  await run(process.argv[2]);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
-const api = createBoatApi({
-  baseUrl: process.env.BOAT_API_URL ?? DEFAULT_API_URL,
-  token,
-  userAgent: `boat-mcp/${version}`,
-});
-const tools = selectApiTools(parseToolsets(process.env.BOAT_MCP_TOOLSETS));
-await createServer({ api, tools, version }).connect(new StdioServerTransport());
+
+async function run(command: string | undefined): Promise<void> {
+  switch (command) {
+    case undefined: {
+      await serveStdio();
+      return;
+    }
+    case "serve": {
+      await serveHttp(loadHttpConfig(process.env), version);
+      return;
+    }
+    default: {
+      console.error(USAGE);
+      process.exit(command === "--help" || command === "-h" ? 0 : 1);
+    }
+  }
+}
+
+async function serveStdio(): Promise<void> {
+  const config = loadStdioConfig(process.env);
+  const api = createBoatApi({
+    baseUrl: config.apiUrl,
+    token: config.apiKey,
+    userAgent: `boat-mcp/${version}`,
+  });
+  const tools = selectApiTools(config.toolsets);
+  await createServer({ api, tools, version }).connect(
+    new StdioServerTransport()
+  );
+}
