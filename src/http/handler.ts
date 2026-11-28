@@ -15,6 +15,7 @@ import type { Capability } from "../capabilities/types.ts";
 import { presentationFor } from "../config.ts";
 import type { Presentation } from "../config.ts";
 import { createServer } from "../server.ts";
+import type { SkillLibrary } from "../skills.ts";
 
 export interface HttpHandlerOptions {
   /** Public URL of the MCP endpoint, such as https://mcp.example.com/mcp. It is the OAuth resource identifier. */
@@ -26,6 +27,7 @@ export interface HttpHandlerOptions {
   scopes: string[];
   apiUrl: string;
   capabilities: readonly Capability[];
+  skills?: SkillLibrary;
   /** Default mode and toolsets; a connection can override them with URL query parameters. */
   presentation: Presentation;
   version: string;
@@ -60,6 +62,7 @@ export function createHttpHandler(
         userAgent: `boat-mcp/${options.version}`,
       }),
       capabilities: options.capabilities,
+      skills: options.skills,
       ...presentationFor(
         new URL(requestInfo?.url ?? options.resourceUrl),
         options.presentation

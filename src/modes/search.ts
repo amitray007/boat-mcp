@@ -10,6 +10,10 @@ import { INPUT_TYPE, typeText } from "./signature.ts";
 import { resolveCall } from "./validate.ts";
 
 const DEFAULT_RESULTS = 8;
+const MAX_DESCRIPTION = 600;
+const MAX_SUMMARY = 160;
+/** Results that carry full details; the rest carry a one-line summary, to keep searches small. */
+const DETAILED_RESULTS = 3;
 
 const SEARCH_SCHEMA = {
   type: "object",
@@ -62,7 +66,7 @@ export function registerSearchTool(
     "search_boat_tools",
     {
       title: "Search boat tools",
-      description: `Find the boat tools that fit a task. Returns each tool's name, description, input type, and result type. ${usage}`,
+      description: `Find the boat tools that fit a task. The top ${DETAILED_RESULTS} results show the description, input type, and result type; the rest show a summary. Search for an exact tool name to see its details. ${usage}`,
       inputSchema: SEARCH_INPUT,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -73,12 +77,26 @@ export function registerSearchTool(
           query,
           toolset,
           limit ?? DEFAULT_RESULTS
-        ).map(searchResult)
+        ).map((capability, rank) =>
+          rank < DETAILED_RESULTS
+            ? searchResult(capability)
+            : searchSummary(capability)
+        )
       )
   );
 }
 
-const MAX_DESCRIPTION = 600;
+function searchSummary(capability: Capability): Record<string, unknown> {
+  const sentence =
+    capability.description.split(/(?<=\.)\s/u)[0] ?? capability.description;
+  return {
+    name: capability.name,
+    summary:
+      sentence.length > MAX_SUMMARY
+        ? `${sentence.slice(0, MAX_SUMMARY)}...`
+        : sentence,
+  };
+}
 
 /** What search_boat_tools says about one tool: its input and result as short types, not schemas. */
 function searchResult(capability: Capability): Record<string, unknown> {
@@ -147,6 +165,10 @@ export function searchCapabilities(
     capability,
     ...searchText(capability),
   }));
+  // Exact tool names come first, so a model can ask for the details of tools it already knows.
+  const exact = query
+    .split(/[\s,]+/u)
+    .flatMap((name) => pool.filter((capability) => capability.name === name));
   const words = queryWords(query);
   const weights = new Map(
     words.map((word) => {
@@ -156,7 +178,8 @@ export function searchCapabilities(
       return [word, Math.log(1 + documents.length / (1 + holders))];
     })
   );
-  return documents
+  const ranked = documents
+    .filter((doc) => !exact.includes(doc.capability))
     .map((doc) => ({
       capability: doc.capability,
       score: words.reduce(
@@ -166,8 +189,8 @@ export function searchCapabilities(
     }))
     .filter(({ score }) => score > 0)
     .toSorted((a, b) => b.score - a.score)
-    .slice(0, limit)
     .map(({ capability }) => capability);
+  return [...exact, ...ranked].slice(0, limit);
 }
 
 const STOPWORDS = new Set([

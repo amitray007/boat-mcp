@@ -58,7 +58,7 @@ Every toolset is on by default. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a c
 | `agents` | 6 |  |
 | `snapshots` | 14 |  |
 | `account` | 13 |  |
-| `computer` | 29 | Screenshots, clicks, typing, apps, and windows on the sandbox desktop |
+| `computer` | 28 | Screenshots, clicks, typing, apps, and windows on the sandbox desktop |
 | `environments` | 11 |  |
 | `network` | 2 |  |
 | `credentials` | 17 |  |
@@ -67,9 +67,17 @@ Every toolset is on by default. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a c
 | `telemetry` | 3 |  |
 | `api_keys` | 5 |  |
 
+## Skills
+
+The server ships short guides, called skills, for the kinds of work people do with boat: `sandboxes`, `web-browsing`, `desktop-control`, `coding-agents`, and `scripts` (code mode only). Each one tells the model which tools to use, in what order, and what goes wrong. The server instructions list them, and the model reads one with `read_boat_skill` before it starts. Clients that support the [MCP skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension) also get them as `skill://boat/<name>/SKILL.md` resources. They live in [`skills/`](skills/).
+
+## Desktop
+
 In clients that show MCP Apps (Claude, ChatGPT, VS Code, Goose), `show_desktop` opens the live desktop in the chat, with buttons to pop it out, go full screen, share a screenshot with the model, or stop the sandbox.
 
 Sandboxes the server creates get the label `managed-by=boat-mcp`. Large machines and multi-sandbox creates need `confirm: true`, so the model has to ask you first. `BOAT_MCP_READ_ONLY=true` offers only read-only tools.
+
+Desktop screenshots come back 1280 pixels wide, and clicks with `scope: "desktop"` use that image's pixels; the server scales them to the screen. Keyboard tools send real key presses with `xdotool`, which Chrome accepts, and a refused desktop action returns an error.
 
 The local server adds `push_folder`, which copies a folder from your computer into a sandbox (only files git keeps). It only reads inside the folder the client starts it in, or `BOAT_MCP_LOCAL_ROOT`.
 

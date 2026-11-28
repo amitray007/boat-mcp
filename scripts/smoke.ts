@@ -9,12 +9,17 @@ const APPS_CLIENT = {
 };
 
 const EXPECTED: Record<string, string[] | number> = {
-  // Every toolset plus push_folder, which stdio offers when started inside a project folder.
+  // Every toolset, push_folder (stdio started inside a project folder), and read_boat_skill.
   tools: 156,
-  search: ["search_boat_tools", "call_boat_tool"],
-  code: ["search_boat_tools", "run_boat_code"],
+  search: ["search_boat_tools", "call_boat_tool", "read_boat_skill"],
+  code: ["search_boat_tools", "run_boat_code", "read_boat_skill"],
   // A client that renders MCP Apps also gets the desktop view's app-only tool.
-  "code+apps": ["search_boat_tools", "run_boat_code", "desktop_view_action"],
+  "code+apps": [
+    "search_boat_tools",
+    "run_boat_code",
+    "read_boat_skill",
+    "desktop_view_action",
+  ],
 };
 const entry = process.argv[2] ?? "dist/cli.js";
 
