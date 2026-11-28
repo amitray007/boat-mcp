@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/amitray007/boat-mcp/compare/v0.1.5...v0.1.6) (2026-11-28)
+
+
+### Features
+
+* browser tools, agent eval suite, and fixes it found ([#12](https://github.com/amitray007/boat-mcp/issues/12)) ([59fc79d](https://github.com/amitray007/boat-mcp/commit/59fc79de9b0e8985981305966709e946229deefd))
+
 ## [0.1.5](https://github.com/amitray007/boat-mcp/compare/v0.1.4...v0.1.5) (2026-11-28)
 
 
