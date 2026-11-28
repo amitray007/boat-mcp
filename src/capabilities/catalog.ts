@@ -2,6 +2,7 @@
 // test/catalog.test.ts fails when the API gains an operation that is neither listed nor excluded.
 
 export const TOOLSETS = [
+  "workflows",
   "sandboxes",
   "commands",
   "files",
@@ -15,12 +16,14 @@ export const TOOLSETS = [
   "webhooks",
   "telemetry",
   "api_keys",
+  "computer",
 ] as const;
 
 export type Toolset = (typeof TOOLSETS)[number];
 
 /** What a client loads when it names no toolsets: everyday sandbox work. */
 export const DEFAULT_TOOLSETS: readonly Toolset[] = [
+  "workflows",
   "sandboxes",
   "commands",
   "files",

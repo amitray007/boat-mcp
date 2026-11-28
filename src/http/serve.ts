@@ -1,8 +1,8 @@
 import { serve } from "@hono/node-server";
 import type { OAuthMetadata } from "@modelcontextprotocol/server";
 
+import { allCapabilities } from "../capabilities/index.ts";
 import type { HttpConfig } from "../config.ts";
-import { selectApiTools } from "../tools/api-tools.ts";
 import { createHttpHandler } from "./handler.ts";
 import { createBoatTokenVerifier } from "./token-verifier.ts";
 
@@ -21,7 +21,8 @@ export async function serveHttp(
       cacheMs: config.tokenCacheMs,
     }),
     apiUrl: config.apiUrl,
-    tools: selectApiTools(config.toolsets),
+    capabilities: allCapabilities(),
+    presentation: { mode: config.mode, selection: config.selection },
     version,
   });
   serve(

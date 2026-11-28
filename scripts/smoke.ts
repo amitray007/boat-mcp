@@ -1,22 +1,40 @@
-// Starts a built server over stdio with a placeholder key and checks that it lists the default tools.
-// Makes no boat requests. Usage: node scripts/smoke.ts [path/to/cli.js]
+// Starts a built server over stdio with a placeholder key in each mode and checks the tools it
+// lists. Makes no boat requests. Usage: node scripts/smoke.ts [path/to/cli.js]
 import { startClient } from "./lib/stdio-client.ts";
 
-const EXPECTED_DEFAULT_TOOLS = 70;
-const client = await startClient(process.argv[2] ?? "dist/cli.js", {
-  BOAT_API_KEY: "placeholder",
-});
-const timer = setTimeout(() => fail("timed out"), 10_000);
-const tools = await client.listTools();
-clearTimeout(timer);
-client.close();
-if (tools.length !== EXPECTED_DEFAULT_TOOLS) {
-  fail(`expected ${EXPECTED_DEFAULT_TOOLS} tools, got ${tools.length}`);
-}
-console.log(`smoke test passed: ${tools.length} tools`);
+const EXPECTED: Record<string, string[] | number> = {
+  tools: 75,
+  search: ["search_tools", "call_tool"],
+  code: ["search_tools", "execute_code"],
+};
+const entry = process.argv[2] ?? "dist/cli.js";
 
-function fail(message: string): never {
-  console.error(`smoke test failed: ${message}`);
-  client.close();
+const outcomes = await Promise.all(
+  Object.entries(EXPECTED).map(([mode, expected]) => check(mode, expected))
+);
+const failures = outcomes.filter(Boolean);
+if (failures.length > 0) {
+  console.error(`smoke test failed:\n${failures.join("\n")}`);
   process.exit(1);
+}
+console.log("smoke test passed");
+
+async function check(
+  mode: string,
+  expected: string[] | number
+): Promise<string | undefined> {
+  const client = await startClient(entry, {
+    BOAT_API_KEY: "placeholder",
+    BOAT_MCP_MODE: mode,
+  });
+  const tools = await client.listTools();
+  client.close();
+  const names = tools.map((tool) => tool.name);
+  const ok =
+    typeof expected === "number"
+      ? names.length === expected
+      : names.length === expected.length &&
+        expected.every((name) => names.includes(name));
+  console.log(`${mode} mode: ${names.length} tools`);
+  return ok ? undefined : `${mode} mode listed ${names.join(", ")}`;
 }

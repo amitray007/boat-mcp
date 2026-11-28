@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { CATALOG, EXCLUDED } from "../src/capabilities/catalog.ts";
+import { allCapabilities } from "../src/capabilities/index.ts";
 import { operations } from "../src/generated/operations.ts";
-import { selectApiTools } from "../src/tools/api-tools.ts";
-import { CATALOG, EXCLUDED, TOOLSETS } from "../src/tools/catalog.ts";
 
 describe("tool catalog", () => {
   it("names a tool for, or excludes, every public boat API operation", () => {
@@ -24,12 +24,21 @@ describe("tool catalog", () => {
     expect(stale).toStrictEqual([]);
   });
 
-  it("gives every tool a unique name", () => {
-    const names = Object.values(CATALOG).map((entry) => entry.name);
+  it("gives every capability a unique name", () => {
+    const names = allCapabilities().map((capability) => capability.name);
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("selects one tool per catalog entry when every toolset is on", () => {
-    expect(selectApiTools(TOOLSETS)).toHaveLength(Object.keys(CATALOG).length);
+  it("includes every API tool, the workflows, and the desktop tools", () => {
+    const toolsets = allCapabilities().map((capability) => capability.toolset);
+    expect(toolsets.filter((toolset) => toolset === "workflows")).toHaveLength(
+      5
+    );
+    expect(
+      toolsets.filter((toolset) => toolset === "computer").length
+    ).toBeGreaterThan(30);
+    expect(
+      toolsets.filter((toolset) => !["workflows", "computer"].includes(toolset))
+    ).toHaveLength(Object.keys(CATALOG).length);
   });
 });

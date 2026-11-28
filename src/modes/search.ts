@@ -1,0 +1,212 @@
+import { fromJsonSchema } from "@modelcontextprotocol/server";
+import type { JsonSchemaType, McpServer } from "@modelcontextprotocol/server";
+
+import type { BoatApi } from "../boat-api.ts";
+import { TOOLSETS } from "../capabilities/catalog.ts";
+import { errorResult, jsonResult } from "../capabilities/result.ts";
+import type { Capability } from "../capabilities/types.ts";
+import { toRunContext } from "./context.ts";
+import { inputProblems } from "./validate.ts";
+
+const DEFAULT_RESULTS = 8;
+
+const SEARCH_SCHEMA = {
+  type: "object",
+  properties: {
+    query: {
+      type: "string",
+      description:
+        "What you want to do, in a few words, such as 'run a shell command' or 'click a button'.",
+    },
+    toolset: {
+      type: "string",
+      enum: [...TOOLSETS],
+      description: "Search one toolset only.",
+    },
+    limit: {
+      type: "integer",
+      minimum: 1,
+      maximum: 25,
+      description: `Results to return. Default: ${DEFAULT_RESULTS}.`,
+    },
+  },
+  required: ["query"],
+} as const;
+
+/** Registers search_tools, which finds capabilities and returns their full input schemas. */
+export function registerSearchTool(
+  server: McpServer,
+  capabilities: readonly Capability[],
+  usage: string
+): void {
+  server.registerTool(
+    "search_tools",
+    {
+      title: "Search boat tools",
+      description: `Find the boat tools that fit a task. Returns each tool's name, description, and input schema. ${usage}`,
+      inputSchema: fromJsonSchema<{
+        query: string;
+        toolset?: string;
+        limit?: number;
+      }>(SEARCH_SCHEMA as JsonSchemaType),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ query, toolset, limit }) =>
+      jsonResult(
+        searchCapabilities(
+          capabilities,
+          query,
+          toolset,
+          limit ?? DEFAULT_RESULTS
+        ).map((capability) => ({
+          name: capability.name,
+          toolset: capability.toolset,
+          description: capability.description,
+          inputSchema: capability.inputSchema,
+          readOnly: capability.annotations.readOnlyHint === true,
+          destructive: capability.annotations.destructiveHint === true,
+        }))
+      )
+  );
+}
+
+/** Search mode: search_tools to find a tool, call_tool to run it. */
+export function registerSearchMode(
+  server: McpServer,
+  api: BoatApi,
+  capabilities: readonly Capability[]
+): void {
+  const byName = new Map(
+    capabilities.map((capability) => [capability.name, capability])
+  );
+  registerSearchTool(server, capabilities, "Then run one with call_tool.");
+  server.registerTool(
+    "call_tool",
+    {
+      title: "Call a boat tool",
+      description:
+        "Run a tool found with search_tools. Pass its exact name and arguments that match its input schema. Ask the user before running a destructive tool.",
+      inputSchema: fromJsonSchema<{
+        name: string;
+        arguments?: Record<string, unknown>;
+      }>({
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Tool name from search_tools." },
+          arguments: { type: "object", description: "Arguments for the tool." },
+        },
+        required: ["name"],
+      } as JsonSchemaType),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: true,
+      },
+    },
+    async ({ name, arguments: args = {} }, ctx) => {
+      const capability = byName.get(name);
+      if (!capability) {
+        return errorResult(
+          `No tool named ${name}. Use search_tools to find one.`
+        );
+      }
+      const problems = await inputProblems(capability, args);
+      if (problems) {
+        return errorResult(`Invalid arguments for ${name}: ${problems}`);
+      }
+      return capability.run(toRunContext(api, ctx), args);
+    }
+  );
+}
+
+/**
+ * Ranks capabilities against a query. A word in the tool's name counts three times, in its title
+ * twice, and in its description once; rare words count more than words most tools share.
+ */
+export function searchCapabilities(
+  capabilities: readonly Capability[],
+  query: string,
+  toolset: string | undefined,
+  limit: number
+): Capability[] {
+  const pool = capabilities.filter(
+    (capability) => !toolset || capability.toolset === toolset
+  );
+  const documents = pool.map((capability) => ({
+    capability,
+    ...searchText(capability),
+  }));
+  const words = queryWords(query);
+  const weights = new Map(
+    words.map((word) => {
+      const holders = documents.filter(
+        (doc) => doc.name.includes(word) || doc.text.includes(word)
+      ).length;
+      return [word, Math.log(1 + documents.length / (1 + holders))];
+    })
+  );
+  return documents
+    .map((doc) => ({
+      capability: doc.capability,
+      score: words.reduce(
+        (total, word) => total + hits(doc, word) * (weights.get(word) ?? 0),
+        0
+      ),
+    }))
+    .filter(({ score }) => score > 0)
+    .toSorted((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ capability }) => capability);
+}
+
+const STOPWORDS = new Set([
+  "a",
+  "an",
+  "and",
+  "the",
+  "of",
+  "to",
+  "in",
+  "on",
+  "for",
+  "my",
+  "me",
+  "it",
+  "is",
+  "with",
+  "take",
+  "get",
+  "do",
+]);
+
+function queryWords(query: string): string[] {
+  return query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((word) => word.length > 1 && !STOPWORDS.has(word));
+}
+
+interface SearchText {
+  name: string;
+  title: string;
+  text: string;
+}
+
+function searchText(capability: Capability): SearchText {
+  // The desktop_ prefix is on every computer tool, so it says nothing about which one fits.
+  const name = capability.name.replace(/^desktop_/u, "").replaceAll("_", " ");
+  const title = capability.title.toLowerCase();
+  return {
+    name,
+    title,
+    text: `${name} ${title} ${capability.description.toLowerCase()}`,
+  };
+}
+
+function hits(doc: SearchText, word: string): number {
+  return (
+    (doc.name.includes(word) ? 3 : 0) +
+    (doc.title.includes(word) ? 2 : 0) +
+    (doc.text.includes(word) ? 1 : 0)
+  );
+}

@@ -4,10 +4,10 @@ import { createRequire } from "node:module";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { createBoatApi } from "./boat-api.ts";
+import { allCapabilities } from "./capabilities/index.ts";
 import { loadHttpConfig, loadStdioConfig } from "./config.ts";
 import { serveHttp } from "./http/serve.ts";
 import { createServer } from "./server.ts";
-import { selectApiTools } from "./tools/api-tools.ts";
 
 const { version } = createRequire(import.meta.url)("../package.json") as {
   version: string;
@@ -47,8 +47,11 @@ async function serveStdio(): Promise<void> {
     token: config.apiKey,
     userAgent: `boat-mcp/${version}`,
   });
-  const tools = selectApiTools(config.toolsets);
-  await createServer({ api, tools, version }).connect(
-    new StdioServerTransport()
-  );
+  await createServer({
+    api,
+    capabilities: allCapabilities(),
+    mode: config.mode,
+    selection: config.selection,
+    version,
+  }).connect(new StdioServerTransport());
 }

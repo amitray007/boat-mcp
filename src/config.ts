@@ -1,17 +1,24 @@
-import { DEFAULT_TOOLSETS, TOOLSETS } from "./tools/catalog.ts";
-import type { Toolset } from "./tools/catalog.ts";
+import { DEFAULT_TOOLSETS, TOOLSETS } from "./capabilities/catalog.ts";
+import type { Toolset } from "./capabilities/catalog.ts";
+import type { Selection } from "./capabilities/index.ts";
+import { MODES } from "./server.ts";
+import type { Mode } from "./server.ts";
 
 type Env = Record<string, string | undefined>;
 
-export interface StdioConfig {
-  apiUrl: string;
-  apiKey: string;
-  toolsets: readonly Toolset[];
+/** How the server presents its capabilities. Shared by both transports. */
+export interface Presentation {
+  mode: Mode;
+  selection: Selection;
 }
 
-export interface HttpConfig {
+export interface StdioConfig extends Presentation {
   apiUrl: string;
-  toolsets: readonly Toolset[];
+  apiKey: string;
+}
+
+export interface HttpConfig extends Presentation {
+  apiUrl: string;
   resourceUrl: URL;
   issuer: string;
   /** OAuth scopes the server asks clients to request. */
@@ -50,20 +57,20 @@ const DEFAULTS = {
 
 export function loadStdioConfig(env: Env): StdioConfig {
   return {
+    ...loadPresentation(env),
     apiUrl: env.BOAT_API_URL ?? DEFAULTS.apiUrl,
     apiKey: required(
       env,
       "BOAT_API_KEY",
       "a boat API key (boat api-key create, or the dashboard)"
     ),
-    toolsets: parseToolsets(env.BOAT_MCP_TOOLSETS),
   };
 }
 
 export function loadHttpConfig(env: Env): HttpConfig {
   return {
+    ...loadPresentation(env),
     apiUrl: env.BOAT_API_URL ?? DEFAULTS.apiUrl,
-    toolsets: parseToolsets(env.BOAT_MCP_TOOLSETS),
     resourceUrl: new URL(
       required(
         env,
@@ -85,9 +92,49 @@ export function loadHttpConfig(env: Env): HttpConfig {
   };
 }
 
-/** BOAT_MCP_TOOLSETS: a comma list of toolset names, or "all". Empty means the defaults. */
-function parseToolsets(value: string | undefined): readonly Toolset[] {
-  const names = (value ?? "")
+/**
+ * A connection's presentation: the server's defaults, overridden by `mode` and `toolsets`
+ * query parameters on the MCP URL. Read-only stays as the server set it.
+ */
+export function presentationFor(
+  url: URL,
+  defaults: Presentation
+): Presentation {
+  const mode = url.searchParams.get("mode");
+  const toolsets = url.searchParams.get("toolsets");
+  return {
+    mode: mode ? parseMode(mode) : defaults.mode,
+    selection: {
+      ...defaults.selection,
+      toolsets: toolsets
+        ? parseToolsets(toolsets)
+        : defaults.selection.toolsets,
+    },
+  };
+}
+
+function loadPresentation(env: Env): Presentation {
+  return {
+    mode: parseMode(env.BOAT_MCP_MODE ?? "tools"),
+    selection: {
+      toolsets: parseToolsets(env.BOAT_MCP_TOOLSETS ?? ""),
+      readOnly: env.BOAT_MCP_READ_ONLY === "true",
+    },
+  };
+}
+
+function parseMode(value: string): Mode {
+  if (!(MODES as readonly string[]).includes(value)) {
+    throw new Error(
+      `Unknown mode "${value}". Choose from: ${MODES.join(", ")}.`
+    );
+  }
+  return value as Mode;
+}
+
+/** A comma list of toolset names, or "all". Empty means the defaults. */
+function parseToolsets(value: string): readonly Toolset[] {
+  const names = value
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
@@ -102,7 +149,7 @@ function parseToolsets(value: string | undefined): readonly Toolset[] {
   );
   if (unknown.length > 0) {
     throw new Error(
-      `Unknown toolset ${unknown.join(", ")} in BOAT_MCP_TOOLSETS. Choose from: all, ${TOOLSETS.join(", ")}.`
+      `Unknown toolset ${unknown.join(", ")}. Choose from: all, ${TOOLSETS.join(", ")}.`
     );
   }
   return names as Toolset[];
