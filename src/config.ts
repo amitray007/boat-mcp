@@ -16,7 +16,10 @@ export interface Presentation {
 
 export interface StdioConfig extends Presentation {
   apiUrl: string;
-  apiKey: string;
+  /** A boat API key. Without one, the server uses "Sign in with boat". */
+  apiKey: string | undefined;
+  /** The public OAuth app the stdio server signs in through. */
+  oauth: { issuer: string; clientId: string; scopes: string[] };
   /** Folder push_folder may copy from, or undefined to leave push_folder off. */
   localRoot: string | undefined;
 }
@@ -35,6 +38,8 @@ export interface HttpConfig extends Presentation {
 const DEFAULTS = {
   apiUrl: "https://boat.dev/api/v1",
   issuer: "https://boat.dev",
+  // boat-mcp's public OAuth app: no secret, loopback redirects only (RFC 8252).
+  clientId: "boatapp_1aZuv2aLspXd99JXdx1mBVQZ",
   // Everyday sandbox work; deletes are limited to sandboxes the client created.
   scopes: [
     "account.read",
@@ -63,11 +68,12 @@ export function loadStdioConfig(env: Env): StdioConfig {
   return {
     ...loadPresentation(env),
     apiUrl: env.BOAT_API_URL ?? DEFAULTS.apiUrl,
-    apiKey: required(
-      env,
-      "BOAT_API_KEY",
-      "a boat API key (boat api-key create, or the dashboard)"
-    ),
+    apiKey: env.BOAT_API_KEY || undefined,
+    oauth: {
+      issuer: env.BOAT_OAUTH_ISSUER ?? DEFAULTS.issuer,
+      clientId: env.BOAT_MCP_CLIENT_ID ?? DEFAULTS.clientId,
+      scopes: scopesFrom(env),
+    },
     localRoot: localRoot(env),
   };
 }
@@ -97,8 +103,7 @@ export function loadHttpConfig(env: Env): HttpConfig {
       )
     ),
     issuer: env.BOAT_OAUTH_ISSUER ?? DEFAULTS.issuer,
-    scopes:
-      env.BOAT_MCP_SCOPES?.split(/[\s,]+/u).filter(Boolean) ?? DEFAULTS.scopes,
+    scopes: scopesFrom(env),
     host: env.HOST ?? DEFAULTS.host,
     port: positiveInteger(env, "PORT", DEFAULTS.port),
     tokenCacheMs:
@@ -183,6 +188,12 @@ function parseToolsets(value: string): readonly Toolset[] {
     );
   }
   return names as Toolset[];
+}
+
+function scopesFrom(env: Env): string[] {
+  return (
+    env.BOAT_MCP_SCOPES?.split(/[\s,]+/u).filter(Boolean) ?? DEFAULTS.scopes
+  );
 }
 
 function required(env: Env, name: string, what: string): string {
