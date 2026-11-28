@@ -3,6 +3,16 @@ import { createRequire } from "node:module";
 
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
+import { openBrowser } from "./auth/browser.ts";
+import { discover, revoke } from "./auth/oauth.ts";
+import type { Endpoints, OAuthClient } from "./auth/oauth.ts";
+import { createSession, signInNow } from "./auth/session.ts";
+import {
+  accountKey,
+  credentialsPath,
+  deleteCredentials,
+  loadCredentials,
+} from "./auth/store.ts";
 import { createBoatApi } from "./boat-api.ts";
 import { allCapabilities } from "./capabilities/index.ts";
 import { localCapabilities } from "./capabilities/local.ts";
@@ -14,7 +24,9 @@ const { version } = createRequire(import.meta.url)("../package.json") as {
   version: string;
 };
 const USAGE = `Usage:
-  boat-mcp          Serve over stdio. Needs BOAT_API_KEY.
+  boat-mcp          Serve over stdio. Signs in with boat on first use, or uses BOAT_API_KEY.
+  boat-mcp login    Sign in with boat now, in the browser.
+  boat-mcp logout   Sign out and forget the saved sign-in.
   boat-mcp serve    Serve Streamable HTTP as an OAuth resource server. Needs BOAT_MCP_PUBLIC_URL.`;
 
 try {
@@ -28,6 +40,14 @@ async function run(command: string | undefined): Promise<void> {
   switch (command) {
     case undefined: {
       await serveStdio();
+      return;
+    }
+    case "login": {
+      await login();
+      return;
+    }
+    case "logout": {
+      await logout();
       return;
     }
     case "serve": {
@@ -45,7 +65,13 @@ async function serveStdio(): Promise<void> {
   const config = loadStdioConfig(process.env);
   const api = createBoatApi({
     baseUrl: config.apiUrl,
-    token: config.apiKey,
+    token:
+      config.apiKey ??
+      createSession({
+        client: config.oauth,
+        file: credentialsPath(),
+        openBrowser,
+      }),
     userAgent: `boat-mcp/${version}`,
   });
   await createServer({
@@ -58,4 +84,48 @@ async function serveStdio(): Promise<void> {
     version,
     knowsClientCapabilities: true,
   }).connect(new StdioServerTransport());
+}
+
+async function login(): Promise<void> {
+  const config = loadStdioConfig(process.env);
+  const signedIn = await signInNow({
+    client: config.oauth,
+    file: credentialsPath(),
+    openBrowser,
+  });
+  console.error(
+    `Signed in with boat${signedIn.scope ? ` (${signedIn.scope})` : ""}.`
+  );
+}
+
+async function logout(): Promise<void> {
+  const { oauth } = loadStdioConfig(process.env);
+  const file = credentialsPath();
+  const key = accountKey(oauth.issuer, oauth.clientId);
+  const saved = await loadCredentials(file, key);
+  if (!saved) {
+    console.error("Not signed in.");
+    return;
+  }
+  const endpoints = await discoverOrSkip(oauth);
+  if (endpoints) {
+    await Promise.all(
+      [saved.refreshToken, saved.accessToken]
+        .filter((token): token is string => Boolean(token))
+        .map((token) => revoke(oauth, endpoints, token))
+    );
+  }
+  await deleteCredentials(file, key);
+  console.error("Signed out.");
+}
+
+/** Signing out works offline: without the server, only the revocation is skipped. */
+async function discoverOrSkip(
+  client: OAuthClient
+): Promise<Endpoints | undefined> {
+  try {
+    return await discover(client);
+  } catch {
+    return undefined;
+  }
 }

@@ -2,22 +2,15 @@
 
 MCP server for [boat.dev](https://boat.dev). Your AI client gets a full cloud computer: it can create sandboxes, run commands, edit files, read web pages, drive the desktop, prompt coding agents, and manage snapshots. Every boat API operation is a tool.
 
-- **Local (stdio)** for Claude Code, Codex, Cursor, and Claude Desktop, with a boat API key.
+- **Local (stdio)** for Claude Code, Codex, Cursor, and Claude Desktop. You sign in with boat once, in the browser.
 - **Hosted (HTTP)** for Claude, ChatGPT, and Grok connectors. Users sign in with boat; the server stores no tokens.
 
 ## Quick start
 
-Create an API key with the actions you want to allow:
-
-```sh
-boat api-key create boat-mcp --ttl 90d \
-  --actions account.read,sandbox.read,sandbox.create,sandbox.update,sandbox.stop,sandbox.resume,sandbox.fork,sandbox.delete-own,exec,file.read,file.write,agent.prompt,desktop,host,snapshot.read,snapshot.write
-```
-
 Claude Code:
 
 ```sh
-claude mcp add boat --env BOAT_API_KEY=boat_... -- npx -y boat-mcp
+claude mcp add boat -- npx -y boat-mcp
 ```
 
 Codex (`~/.codex/config.toml`):
@@ -26,7 +19,6 @@ Codex (`~/.codex/config.toml`):
 [mcp_servers.boat]
 command = "npx"
 args = ["-y", "boat-mcp"]
-env = { BOAT_API_KEY = "boat_..." }
 ```
 
 Cursor, Claude Desktop, and other JSON configs:
@@ -34,14 +26,14 @@ Cursor, Claude Desktop, and other JSON configs:
 ```json
 {
   "mcpServers": {
-    "boat": {
-      "command": "npx",
-      "args": ["-y", "boat-mcp"],
-      "env": { "BOAT_API_KEY": "boat_..." }
-    }
+    "boat": { "command": "npx", "args": ["-y", "boat-mcp"] }
   }
 }
 ```
+
+The first time the model uses boat, a "Sign in with boat" page opens in your browser. Approve it and ask again. The sign-in is saved for your user only and refreshes itself. You can also sign in ahead of time with `npx boat-mcp login`, and sign out with `npx boat-mcp logout`.
+
+For CI or a machine without a browser, set `BOAT_API_KEY` to a [boat API key](https://docs.boat.dev) instead.
 
 ## Modes
 

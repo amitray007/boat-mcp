@@ -24,9 +24,18 @@ interface ApiError {
   retryable?: boolean;
 }
 
+/** Supplies bearer tokens that can change: a sign-in that refreshes. */
+export interface TokenSource {
+  /** A token to send. Rejects when there is none, with a message for the user. */
+  get: () => Promise<string>;
+  /** boat refused `token`: a fresh token to retry with. Rejects when there is none. */
+  rejected: (token: string) => Promise<string>;
+}
+
 export interface BoatApiOptions {
   baseUrl: string;
-  token: string;
+  /** A fixed token, such as an API key, or a source of refreshing tokens. */
+  token: string | TokenSource;
   userAgent: string;
   fetch?: typeof fetch;
 }
@@ -35,22 +44,65 @@ const CONFIRM_DELETE_HEADER = "X-Ascii-Confirm-Delete";
 
 export function createBoatApi(options: BoatApiOptions): BoatApi {
   const send = options.fetch ?? fetch;
+  const source = options.token;
+  const request = (
+    operation: Operation,
+    input: Record<string, unknown>,
+    token: string
+  ) =>
+    send(buildUrl(options.baseUrl, operation, input), {
+      method: operation.method,
+      headers: buildHeaders(token, options.userAgent, operation.request, input),
+      body: buildBody(operation.request, input),
+    });
   return {
     async call(operation, input) {
-      const response = await send(buildUrl(options.baseUrl, operation, input), {
-        method: operation.method,
-        headers: buildHeaders(options, operation.request, input),
-        body: buildBody(operation.request, input),
-      });
-      return response.ok
-        ? { ok: true, status: response.status, body: await readBody(response) }
-        : {
-            ok: false,
-            status: response.status,
-            error: await readError(response),
-          };
+      if (typeof source === "string") {
+        return toResult(await request(operation, input, source));
+      }
+      const token = await tokenFrom(() => source.get());
+      if (typeof token !== "string") {
+        return token;
+      }
+      const response = await request(operation, input, token);
+      if (response.status !== 401) {
+        return toResult(response);
+      }
+      // An expired or revoked sign-in: refresh once and retry.
+      const fresh = await tokenFrom(() => source.rejected(token));
+      return typeof fresh === "string"
+        ? toResult(await request(operation, input, fresh))
+        : fresh;
     },
   };
+}
+
+/** A token, or the sign-in problem as an API result, so tools report it instead of throwing. */
+async function tokenFrom(
+  get: () => Promise<string>
+): Promise<string | ApiResult> {
+  try {
+    return await get();
+  } catch (error) {
+    return {
+      ok: false,
+      status: 401,
+      error: {
+        code: "sign_in_required",
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+}
+
+async function toResult(response: Response): Promise<ApiResult> {
+  return response.ok
+    ? { ok: true, status: response.status, body: await readBody(response) }
+    : {
+        ok: false,
+        status: response.status,
+        error: await readError(response),
+      };
 }
 
 function buildUrl(
@@ -76,14 +128,15 @@ function buildUrl(
 }
 
 function buildHeaders(
-  options: BoatApiOptions,
+  token: string,
+  userAgent: string,
   request: RequestShape,
   input: Record<string, unknown>
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    authorization: `Bearer ${options.token}`,
+    authorization: `Bearer ${token}`,
     accept: "application/json",
-    "user-agent": options.userAgent,
+    "user-agent": userAgent,
   };
   if (request.body !== "none") {
     headers["content-type"] = "application/json";
