@@ -15,7 +15,7 @@ metadata:
 - `console.log` adds notes to the result.
 - `await sleep(ms)` waits, up to 60 seconds per call. Total limit: 280 seconds, 100 tool calls, 5 seconds of script CPU.
 - No `fetch`, files, or imports. Reach the network and disk only through tools, such as `run_command` and `read_web_page`.
-- Variables do not survive between calls. Return what you need next time, such as a `sandboxId`.
+- Variables do not survive between calls, but `state` does: an object whose JSON contents carry over to the next `run_boat_code` call in this connection. Keep ids and refs there, such as `state.sandboxId = sandbox.id`.
 - Screenshots from `desktop_*` tools come back as `{ image: n }` and are attached to the result, up to 10 images.
 
 ## Patterns

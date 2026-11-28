@@ -34,7 +34,11 @@ Use `small` unless the task needs more. `large`, `xlarge`, and creating several 
 
 ## Serve something
 
-Start the server detached, then call `host_port({ sandboxId, port })`. It returns a stable HTTPS URL. The URL needs its `_token` parameter unless you pass `public: true`; ask before making a port public.
+1. Start the server with `run_command({ sandboxId, command: "cd /home/user/site && python3 -m http.server 8080", detached: true })`. A detached command keeps running; do not add `&` or `nohup`.
+2. Check it from inside: `run_command({ sandboxId, command: "curl -s -o /dev/null -w '%{http_code}' localhost:8080/" })` should print 200. If the port is taken (`Address already in use`), pick another one.
+3. Call `host_port({ sandboxId, port: 8080 })`. It returns a stable HTTPS URL to give the user.
+
+The URL carries a `_token` that signs the browser in with a cookie, then redirects; it works in a browser, but `curl` needs `-L -c /tmp/c -b /tmp/c` to follow it. Pass `public: true` for a URL without a token, and ask the user before making a port public.
 
 ## Finish cleanly
 
