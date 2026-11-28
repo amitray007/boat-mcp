@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { ApiResult, BoatApi } from "../src/boat-api.ts";
-import { driverCommand, driverResult } from "../src/capabilities/computer.ts";
+import { driverResult } from "../src/capabilities/computer.ts";
 import {
   allCapabilities,
   selectCapabilities,
@@ -13,7 +13,6 @@ import {
 import { localCapabilities } from "../src/capabilities/local.ts";
 import type { Capability, RunContext } from "../src/capabilities/types.ts";
 import { readCommand } from "../src/capabilities/web.ts";
-import { instructionsFor } from "../src/instructions.ts";
 import { searchCapabilities } from "../src/modes/search.ts";
 
 describe("sandbox creation guards", () => {
@@ -138,6 +137,19 @@ describe(searchCapabilities, () => {
     expect(first?.name).toBe("desktop_get_desktop_state");
   });
 
+  it("puts exact tool names first", () => {
+    const names = searchCapabilities(
+      allCapabilities(),
+      "desktop_verify_state, host_port",
+      undefined,
+      5
+    ).map((item) => item.name);
+    expect(names.slice(0, 2)).toStrictEqual([
+      "desktop_verify_state",
+      "host_port",
+    ]);
+  });
+
   it("limits results to one toolset", () => {
     const results = searchCapabilities(
       allCapabilities(),
@@ -151,10 +163,67 @@ describe(searchCapabilities, () => {
 });
 
 describe("desktop driver bridge", () => {
-  it("keeps arguments and output out of the command line", () => {
-    expect(driverCommand("type_text", "/tmp/boat-mcp-1")).toBe(
-      '/opt/ascii/cua-driver/cua-driver call type_text "$(cat /tmp/boat-mcp-1.json)" --socket /run/ascii-cua/driver.sock > /tmp/boat-mcp-1.out 2>&1; status=$?; rm -f /tmp/boat-mcp-1.json; exit $status'
+  it("keeps typed text out of the command line", async () => {
+    const api = recordingApi();
+    await capability("desktop_type_text").run(context(api), {
+      sandboxId: "bx_1",
+      text: "hunter2",
+      window_id: 7,
+    });
+    const command = String(commandOf(api));
+    expect(command).not.toContain("hunter2");
+    expect(command).toMatch(
+      /xdotool windowactivate --sync 7 .*xdotool type .*--file \/tmp\/boat-mcp-[\w-]+\.txt/u
     );
+    expect(
+      api.calls.some((call) => call.input.content === "hunter2")
+    ).toBeTruthy();
+  });
+
+  it("sends key combinations as real key presses", async () => {
+    const api = recordingApi();
+    await capability("desktop_hotkey").run(context(api), {
+      sandboxId: "bx_1",
+      keys: ["ctrl", "L"],
+    });
+    expect(commandOf(api)).toContain("xdotool key --clearmodifiers ctrl+L");
+    const refused = await capability("desktop_press_key").run(
+      context(recordingApi()),
+      { sandboxId: "bx_1", key: "Return;ls" }
+    );
+    expect(refused.isError).toBeTruthy();
+  });
+
+  it("scales desktop coordinates and delivers clicks in the foreground", async () => {
+    const api = recordingApi();
+    await capability("desktop_click").run(context(api), {
+      sandboxId: "bx_1",
+      scope: "desktop",
+      x: 640,
+      y: 360,
+    });
+    expect(commandOf(api)).toMatch(
+      /^\{ python3 -c .* && .*cua-driver call click/u
+    );
+    const written = api.calls.find((call) => call.id === "writeFile");
+    expect(JSON.parse(String(written?.input.content))).toStrictEqual({
+      scope: "desktop",
+      x: 640,
+      y: 360,
+      delivery_mode: "foreground",
+    });
+  });
+
+  it("reports an action the driver refused as a tool error", () => {
+    const result = driverResult(
+      0,
+      JSON.stringify({
+        code: "background_unavailable",
+        suggestion: 'Retry with delivery_mode:"foreground".',
+      })
+    );
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result.content)).toContain("background_unavailable");
   });
 
   it("turns a base64 screenshot into an image block", () => {
@@ -337,21 +406,6 @@ describe("read_web_page", () => {
   });
 });
 
-describe(instructionsFor, () => {
-  it("lists the common tools with their types in code mode only", () => {
-    const code = instructionsFor("code", allCapabilities());
-    expect(code).toContain(
-      "- run_command({ sandboxId: string; command: string;"
-    );
-    expect(code).toContain(
-      "=> { success: boolean; exitCode: number | null; stdout: string;"
-    );
-    expect(instructionsFor("tools", allCapabilities())).not.toContain(
-      "Common tools"
-    );
-  });
-});
-
 const OK: ApiResult = {
   ok: true,
   status: 200,
@@ -385,6 +439,10 @@ function context(api: BoatApi): RunContext {
     progress: () => Promise.resolve(),
     signal: new AbortController().signal,
   };
+}
+
+function commandOf(api: ReturnType<typeof recordingApi>): unknown {
+  return api.calls.find((call) => call.id === "command")?.input.command;
 }
 
 function capability(name: string): Capability {

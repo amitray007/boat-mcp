@@ -10,6 +10,8 @@ import type { Mode } from "./modes/mode.ts";
 import { registerSearchMode } from "./modes/search.ts";
 import { registerCapabilityTools } from "./modes/tools.ts";
 import { registerFileResources } from "./resources.ts";
+import { registerSkills } from "./skills.ts";
+import type { SkillLibrary } from "./skills.ts";
 import { registerDesktopApp } from "./ui/desktop-app.ts";
 
 export interface ServerOptions {
@@ -18,6 +20,8 @@ export interface ServerOptions {
   mode: Mode;
   selection: Selection;
   version: string;
+  /** Guides served as skills and through read_boat_skill. */
+  skills?: SkillLibrary;
   /**
    * Over stdio the server learns the client's capabilities at startup, so it can offer the
    * desktop view's app-only tool only to clients that render MCP Apps. A stateless HTTP server
@@ -38,6 +42,7 @@ export function createServer({
   mode,
   selection,
   version,
+  skills,
   knowsClientCapabilities = false,
 }: ServerOptions): McpServer {
   const offered = selectCapabilities(
@@ -46,7 +51,9 @@ export function createServer({
   );
   const server = new McpServer(
     { name: "boat-mcp", version },
-    { instructions: instructionsFor(mode, offered) }
+    {
+      instructions: instructionsFor(mode, offered, skills?.[mode].skills ?? []),
+    }
   );
   const register = {
     tools: registerCapabilityTools,
@@ -54,6 +61,9 @@ export function createServer({
     code: registerCodeMode,
   }[mode];
   register(server, api, offered);
+  if (skills) {
+    registerSkills(server, skills[mode]);
+  }
   if (offered.some((capability) => capability.uiResource)) {
     const viewTool = registerDesktopApp(server, api, !selection.readOnly);
     if (knowsClientCapabilities) {

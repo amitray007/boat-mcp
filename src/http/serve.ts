@@ -3,6 +3,7 @@ import type { OAuthMetadata } from "@modelcontextprotocol/server";
 
 import { allCapabilities } from "../capabilities/index.ts";
 import type { HttpConfig } from "../config.ts";
+import { loadBoatSkills } from "../skills.ts";
 import { createHttpHandler } from "./handler.ts";
 import { createBoatTokenVerifier } from "./token-verifier.ts";
 
@@ -22,6 +23,7 @@ export async function serveHttp(
     }),
     apiUrl: config.apiUrl,
     capabilities: allCapabilities(),
+    skills: await loadBoatSkills(),
     presentation: { mode: config.mode, selection: config.selection },
     version,
   });

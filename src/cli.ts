@@ -19,6 +19,7 @@ import { localCapabilities } from "./capabilities/local.ts";
 import { loadHttpConfig, loadStdioConfig } from "./config.ts";
 import { serveHttp } from "./http/serve.ts";
 import { createServer } from "./server.ts";
+import { loadBoatSkills } from "./skills.ts";
 
 const { version } = createRequire(import.meta.url)("../package.json") as {
   version: string;
@@ -82,6 +83,7 @@ async function serveStdio(): Promise<void> {
     mode: config.mode,
     selection: config.selection,
     version,
+    skills: await loadBoatSkills(),
     knowsClientCapabilities: true,
   }).connect(new StdioServerTransport());
 }

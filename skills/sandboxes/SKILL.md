@@ -1,0 +1,49 @@
+---
+name: sandboxes
+description: Run commands and code on boat sandboxes, move files in and out, run long jobs, serve a port, and keep cost down. Read before the first create_sandbox or run_command of a task.
+---
+
+# Sandboxes
+
+A sandbox is a full Ubuntu 24.04 VM with sudo, Python 3, Node 24, Docker, git, and Chrome. Boat bills it per second while it runs. Sizes: `small` (2 vCPU, 4 GB, half rate), `default` (4 vCPU, 8 GB), `large` (8 vCPU, 16 GB, 2x rate), `xlarge`.
+
+## Pick the shortest path
+
+| Task | Call |
+| --- | --- |
+| One command, then throw the machine away | `run_in_fresh_sandbox({ command, files?, type? })`. It creates, runs, and deletes in one call, and reports the cost. |
+| Several steps on one machine | `create_sandbox({ type: "small", name })`, then `run_command`, then `delete_sandbox` or `stop_sandbox` |
+| Reuse a machine the user already has | `list_sandboxes()` and pick by name. A stopped sandbox needs `resume_sandbox` first. |
+
+Use `small` unless the task needs more. `large`, `xlarge`, and creating several sandboxes need `confirm: true`, which you send only after the user agrees to the cost.
+
+## Commands
+
+- `run_command({ sandboxId, command, cwd?, timeoutSeconds? })` waits up to 600 seconds and returns `stdout`, `stderr`, `exitCode`. Commands run in `/home/user` as `user`; use `sudo` for root.
+- Chain related steps in one command (`cd app && npm ci && npm test`) instead of one call per step.
+- For work over a few minutes, start it with `detached: true`, which returns a `processId`. Then call `wait_for_command({ sandboxId, processId })`, which waits up to 300 seconds per call and sends progress. Call it again while `finished` is false.
+- Do not poll with `sleep` inside `run_command`. `wait_for_command` is cheaper and shows progress.
+- Output is cut at a limit. For long output, write it to a file and read the part you need (`tail -50 log.txt`, `grep`).
+
+## Files
+
+- `write_file({ sandboxId, path, content })` and `read_file({ sandboxId, path })` move text. Paths are relative to `/home/user`, or absolute under `/home/user` or `/tmp`.
+- `push_folder({ sandboxId, localPath })` copies a folder from the user's computer, like `boat push`. In a git repository it copies only what git tracks or does not ignore.
+- `list_files`, `find_in_files`, and `replace_in_files` work without a shell.
+- For a file the user should download, `create_download_url` returns a link.
+
+## Serve something
+
+Start the server detached, then call `host_port({ sandboxId, port })`. It returns a stable HTTPS URL. The URL needs its `_token` parameter unless you pass `public: true`; ask before making a port public.
+
+## Finish cleanly
+
+- `delete_sandbox` removes the machine and its disk. `stop_sandbox` keeps the disk for 14 days and stops billing; `resume_sandbox` brings it back.
+- When the task is done, ask whether to keep the sandbox. Delete it if the user does not need it.
+- `cleanup_sandboxes({ dryRun: true })` lists the sandboxes this connector created, so you can stop or delete leftovers.
+
+## Errors
+
+- `403`: the user's sign-in or API key lacks that permission. Tell the user which one; do not retry.
+- `409 provider_not_configured` on an agent call: the user must connect an agent on boat's Agents page first.
+- A sandbox in `provisioning` state is still starting; wait a few seconds and retry the call.
