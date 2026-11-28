@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/amitray007/boat-mcp/compare/v0.1.1...v0.1.2) (2026-11-28)
+
+
+### Documentation
+
+* note the release-please formatting fix and the skipped 0.1.1 ([2766afc](https://github.com/amitray007/boat-mcp/commit/2766afc50b44f63237fd65a50559d5a1ac629ec6))
+
 ## [0.1.1](https://github.com/amitray007/boat-mcp/compare/v0.1.0...v0.1.1) (2026-11-28)
 
 
