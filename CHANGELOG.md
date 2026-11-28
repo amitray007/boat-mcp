@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/amitray007/boat-mcp/compare/v0.1.2...v0.1.3) (2026-11-28)
+
+
+### Features
+
+* sign in with boat from the local server, no API key needed ([#6](https://github.com/amitray007/boat-mcp/issues/6)) ([52ce4f3](https://github.com/amitray007/boat-mcp/commit/52ce4f30337d399142a7fb30060c6a84657dc079))
+
 ## [0.1.2](https://github.com/amitray007/boat-mcp/compare/v0.1.1...v0.1.2) (2026-11-28)
 
 
