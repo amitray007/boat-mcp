@@ -1,122 +1,141 @@
 # boat-mcp
 
-An MCP server for [boat.dev](https://boat.dev). Each public boat API operation is a tool, so an MCP client can create sandboxes, run commands, read and write files, open desktops, prompt agents, and manage snapshots.
+An MCP server for [boat.dev](https://boat.dev). It lets an AI client work with boat sandboxes the way you would from the boat CLI: create a VM, run commands in it, read and write its files, open its desktop, prompt the coding agents inside it, and snapshot it when you're done.
 
-It runs in two modes:
+Every public boat API operation is a tool (119 of 121; the two exceptions are listed under [Toolsets](#toolsets)). The tools come from boat's OpenAPI document, so the descriptions your model reads are boat's own.
 
-- **stdio**, on your own computer, for Claude Code, Codex, Cursor, Claude Desktop, and other local clients. You give it a boat API key.
-- **HTTP**, on a server, for clients that connect to a URL, such as Claude, ChatGPT, and Grok connectors. Users sign in with boat. The server keeps no tokens.
+You can run it two ways:
 
-## Use it locally
+- On your computer, over stdio, for Claude Code, Codex, Cursor, Claude Desktop, and other local clients. It uses a boat API key.
+- On a server, over HTTP, for clients that connect to a URL, like Claude, ChatGPT, and Grok connectors. Each user signs in with their own boat account, and the server keeps no tokens.
 
-1. Create a boat API key. Grant only the actions you want the client to have. For everyday sandbox work:
+## Quick start
 
-   ```sh
-   boat api-key create boat-mcp --ttl 90d \
-     --actions account.read,sandbox.read,sandbox.create,sandbox.update,sandbox.stop,sandbox.resume,sandbox.fork,sandbox.delete-own,exec,file.read,file.write,agent.prompt,desktop,host,snapshot.read,snapshot.write
-   ```
+> boat-mcp isn't on npm yet. Until the first release, build it from source (see [Development](#development)) and use `node /path/to/boat-mcp/dist/cli.js` wherever the examples below say `npx -y boat-mcp`.
 
-2. Add the server to your client.
+First, create a boat API key. Give it only what you want the model to be able to do. This set covers everyday sandbox work and lets the model delete only the sandboxes it created:
 
-   Claude Code:
+```sh
+boat api-key create boat-mcp --ttl 90d \
+  --actions account.read,sandbox.read,sandbox.create,sandbox.update,sandbox.stop,sandbox.resume,sandbox.fork,sandbox.delete-own,exec,file.read,file.write,agent.prompt,desktop,host,snapshot.read,snapshot.write
+```
 
-   ```sh
-   claude mcp add boat --env BOAT_API_KEY=boat_... -- npx -y boat-mcp
-   ```
+Then add the server to your client.
 
-   Codex (`~/.codex/config.toml`):
+### Claude Code
 
-   ```toml
-   [mcp_servers.boat]
-   command = "npx"
-   args = ["-y", "boat-mcp"]
-   env = { BOAT_API_KEY = "boat_..." }
-   ```
+```sh
+claude mcp add boat --env BOAT_API_KEY=boat_... -- npx -y boat-mcp
+```
 
-   Cursor, Claude Desktop, and other clients with a JSON config:
+### Codex
 
-   ```json
-   {
-     "mcpServers": {
-       "boat": {
-         "command": "npx",
-         "args": ["-y", "boat-mcp"],
-         "env": { "BOAT_API_KEY": "boat_..." }
-       }
-     }
-   }
-   ```
+In `~/.codex/config.toml`:
 
-A call outside the key's actions returns boat's `403` as a tool error.
+```toml
+[mcp_servers.boat]
+command = "npx"
+args = ["-y", "boat-mcp"]
+env = { BOAT_API_KEY = "boat_..." }
+```
+
+### Cursor, Claude Desktop, and other JSON configs
+
+```json
+{
+  "mcpServers": {
+    "boat": {
+      "command": "npx",
+      "args": ["-y", "boat-mcp"],
+      "env": { "BOAT_API_KEY": "boat_..." }
+    }
+  }
+}
+```
+
+Now ask for something like "start a small sandbox, clone github.com/you/app, run the tests, and delete it when they pass." If the model tries something the key doesn't allow, boat answers `403` and the model sees that as a tool error.
 
 ## Toolsets
 
-119 of boat's 121 public operations are tools, grouped in toolsets. The default toolsets load 70 tools. Set `BOAT_MCP_TOOLSETS` to a comma list of toolsets, or to `all`.
+Loading all 119 tools would crowd a model's context, so tools come in toolsets. Six load by default, 70 tools in all. To change that, set `BOAT_MCP_TOOLSETS` to a comma-separated list, or to `all`.
 
-| Toolset | Tools | Default | Covers |
+| Toolset | Tools | Default | What's in it |
 | --- | --: | :-: | --- |
-| `sandboxes` | 17 | yes | Create, list, stop, resume, fork, delete, desktop, public ports, usage |
-| `commands` | 7 | yes | Run commands, check status, history, logs, processes |
-| `files` | 13 | yes | Read, write, list, search, move, replace, upload and download URLs |
-| `agents` | 6 | yes | Prompt the coding agents in a sandbox, steer, interrupt, events |
-| `snapshots` | 14 | yes | Saved snapshots, share codes, snapshot files |
+| `sandboxes` | 17 | yes | Create, list, stop, resume, fork, delete; desktop, public ports, usage |
+| `commands` | 7 | yes | Run commands, check on them, history, logs, processes |
+| `files` | 13 | yes | Read, write, list, search, move, replace; upload and download links |
+| `agents` | 6 | yes | Prompt the coding agents in a sandbox, steer or interrupt them |
+| `snapshots` | 14 | yes | Saved snapshots, share codes, files inside snapshots |
 | `account` | 13 | yes | Profile, limits, organizations, repositories, secrets, data retention |
-| `environments` | 11 |  | Environments, their variables, secret files, and repositories |
+| `environments` | 11 |  | Environments and their variables, secret files, and repositories |
 | `network` | 2 |  | Sandbox network policy |
-| `credentials` | 17 |  | AI credential profiles, keys, accounts, the AI proxy, AI usage |
-| `ci` | 5 |  | boat CI overview, jobs, logs |
-| `webhooks` | 6 |  | Webhooks and signing secrets |
+| `credentials` | 17 |  | AI credential profiles, keys and accounts, the AI proxy, AI usage |
+| `ci` | 5 |  | boat CI jobs and logs |
+| `webhooks` | 6 |  | Webhooks and their signing secrets |
 | `telemetry` | 3 |  | OpenTelemetry export |
-| `api_keys` | 5 |  | API keys. Works with an API key only, because an OAuth token cannot manage keys |
+| `api_keys` | 5 |  | API keys (needs an API key; an OAuth token can't manage keys) |
 
-Two operations have no tool. `attachCommand` streams output, which a tool call cannot return; use `get_command_status`. `getSnapshotDownload` returns a whole snapshot as a tar archive; use `list_snapshot_files` and `read_snapshot_file`.
+Two operations have no tool. `attachCommand` streams a command's output as it runs, and a tool call can only answer once, so use `get_command_status` instead. `getSnapshotDownload` returns a whole snapshot as a tar archive, which is too big for a tool result; use `list_snapshot_files` and `read_snapshot_file`.
 
-Tools that delete carry `destructiveHint`, so clients ask before they run them. boat requires the target ID again in a header for some deletes; the server sends it, because the confirmed tool call is the user's confirmation.
+Tools that delete things are marked destructive, so clients ask you before running them. Some boat deletes also want the target ID repeated in a header as a safety check. boat-mcp fills that in for you, since you already confirmed the call.
 
-## Host it over HTTP
+## Hosting it
 
-HTTP mode serves the [Streamable HTTP transport](https://modelcontextprotocol.io/specification/latest/basic/transports) at one URL and acts as an OAuth resource server for boat's own authorization server:
+The HTTP mode is for running boat-mcp as a connector that anyone can add by URL. It was built so boat could run it as part of its own API, and it follows the [MCP authorization spec](https://modelcontextprotocol.io/specification/latest/basic/authorization): the server is an OAuth resource server, and boat.dev is the authorization server.
 
-1. A client calls the MCP URL without a token and gets `401` with a `WWW-Authenticate` header.
-2. The header points to the server's [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) metadata, which names `https://boat.dev` as the authorization server.
-3. The client signs the user in at boat.dev with OAuth 2.1 and PKCE. The user picks the scopes, the organization, and the sandboxes on boat's consent screen.
-4. The client calls the MCP URL with the boat access token. The server checks the token with boat, then serves the request from a fresh MCP server bound to that token.
+### How sign-in works
 
-The server keeps no tokens, sessions, or user data. It holds a SHA-256 hash of each recently checked token in memory, for `BOAT_MCP_TOKEN_CACHE_SECONDS`. A token revoked inside that window still passes the check, but boat rejects every API call it makes.
+1. The client calls the MCP URL without a token. The server answers `401`, and its `WWW-Authenticate` header points to the server's [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) metadata.
+2. That metadata names `https://boat.dev` as the authorization server.
+3. The client sends the user to boat.dev to sign in, using OAuth 2.1 with PKCE. On boat's consent screen, the user picks the permissions, the organization, and even specific sandboxes.
+4. The client calls the MCP URL again with the boat access token. The server checks the token with boat and serves the request from a fresh MCP server bound to that token.
 
-Run it with Docker:
+The server never sees a password, never issues a token, and never writes one down. It remembers a SHA-256 hash of each recently checked token in memory for `BOAT_MCP_TOKEN_CACHE_SECONDS`, so a burst of tool calls costs one check. A token revoked inside that window still gets past the check, but boat rejects every API call it makes.
+
+### Running it
+
+With Docker:
 
 ```sh
 docker build -t boat-mcp .
 docker run -p 3000:3000 -e BOAT_MCP_PUBLIC_URL=https://mcp.example.com/mcp boat-mcp
 ```
 
-Or with Node 24: `BOAT_MCP_PUBLIC_URL=https://mcp.example.com/mcp npx -y boat-mcp serve`.
+With Node 24:
 
-| Variable | Default | Meaning |
+```sh
+BOAT_MCP_PUBLIC_URL=https://mcp.example.com/mcp npx -y boat-mcp serve
+```
+
+| Variable | Default | What it does |
 | --- | --- | --- |
-| `BOAT_MCP_PUBLIC_URL` | required | Public URL of the MCP endpoint. It is the OAuth resource identifier, and its host is the only `Host` header accepted. |
-| `PORT` | `3000` | Listen port |
-| `HOST` | `0.0.0.0` | Listen address |
-| `BOAT_OAUTH_ISSUER` | `https://boat.dev` | Authorization server. Its RFC 8414 metadata is read at startup. |
-| `BOAT_API_URL` | `https://boat.dev/api/v1` | boat API base URL |
-| `BOAT_MCP_TOOLSETS` | default toolsets | Toolsets to load |
-| `BOAT_MCP_TOKEN_CACHE_SECONDS` | `60` | How long a checked token stays trusted |
+| `BOAT_MCP_PUBLIC_URL` | required | The public URL of the MCP endpoint. Clients use it as the OAuth resource, and requests for any other host are refused. |
+| `PORT` | `3000` | Port to listen on |
+| `HOST` | `0.0.0.0` | Address to listen on |
+| `BOAT_OAUTH_ISSUER` | `https://boat.dev` | The authorization server. Its metadata is read once at startup. |
+| `BOAT_API_URL` | `https://boat.dev/api/v1` | The boat API |
+| `BOAT_MCP_TOOLSETS` | the six defaults | Toolsets to load |
+| `BOAT_MCP_TOKEN_CACHE_SECONDS` | `60` | How long a checked token is trusted before it's checked again |
 
-The handler in `src/http/handler.ts` is a web-standard `fetch(request)` function, so it also runs on Bun, Deno, and Workers-style runtimes.
+The request handler in `src/http/handler.ts` is a plain `fetch(request)` function, so you can also mount it on Bun, Deno, or a Workers-style runtime.
 
-### Client registration
+### Registering clients
 
-boat's authorization server supports PKCE and public clients, but it does not yet offer [Client ID Metadata Documents](https://modelcontextprotocol.io/specification/latest/basic/authorization) or dynamic client registration. Until it does, a client must use a boat OAuth app made for it:
+boat's authorization server already handles PKCE and public clients. What it doesn't do yet is let clients register themselves, through either [Client ID Metadata Documents](https://modelcontextprotocol.io/specification/latest/basic/authorization) or dynamic client registration. Until it does, each client needs a boat OAuth app made for it. For Claude:
 
-1. Create an OAuth app with the client's redirect URI. For Claude: `boat app create "Claude" --redirect-uri https://claude.ai/api/mcp/auth_callback`.
-2. Add the MCP URL as a custom connector, and enter the app's client ID and secret in the connector's advanced OAuth settings.
+1. Create the app with Claude's redirect URI:
 
-When boat's authorization server supports Client ID Metadata Documents, clients register themselves and these steps go away. The server needs no change.
+   ```sh
+   boat app create "Claude" --redirect-uri https://claude.ai/api/mcp/auth_callback
+   ```
 
-### Token audience
+2. In Claude, add the MCP URL as a custom connector and enter the app's client ID and secret under the advanced OAuth settings.
 
-The server forwards the user's boat token to the boat API. That fits a deployment that boat runs as part of its own API. A third party that hosts this server receives tokens it can use against the boat API, so its users must trust that host. For your own use, prefer stdio mode with an API key.
+Once boat supports Client ID Metadata Documents, clients register on their own, these steps go away, and the server doesn't change.
+
+### Who should host it
+
+The server passes each user's boat token on to the boat API. When boat runs the server, that's boat handling its own tokens. When anyone else runs it, users are handing that host a token that works against their boat account, so they need to trust the host. If you just want boat in your own client, use the stdio mode with an API key.
 
 ## Development
 
@@ -124,13 +143,14 @@ Node 24 and pnpm are pinned in `mise.toml`.
 
 ```sh
 mise exec -- pnpm install
-mise exec -- pnpm check        # lint, types, unused code, unit tests
-mise exec -- pnpm build && mise exec -- pnpm smoke
-mise exec -- pnpm e2e          # one real sandbox lifecycle; needs BOAT_API_KEY in .env
-mise exec -- pnpm sync-openapi --fetch   # refresh the OpenAPI snapshot and regenerate operations
+mise exec -- pnpm check                 # lint, types, unused code, unit tests
+mise exec -- pnpm build
+mise exec -- pnpm smoke                 # starts the built server and lists its tools
+mise exec -- pnpm e2e                   # one real sandbox lifecycle; needs BOAT_API_KEY in .env
+mise exec -- pnpm sync-openapi --fetch  # pull boat's latest OpenAPI document and regenerate
 ```
 
-After a sync, `pnpm test` names any new boat operation that needs a tool in `src/tools/catalog.ts`.
+When boat adds an API operation, run the sync, and `pnpm test` will name the operation until it has a tool in `src/tools/catalog.ts`.
 
 ## License
 
