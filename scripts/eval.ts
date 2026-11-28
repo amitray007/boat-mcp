@@ -44,6 +44,7 @@ const { values: options } = parseArgs({
     sessions: { type: "string", default: "3" },
     timeout: { type: "string", default: "900" },
     out: { type: "string" },
+    compare: { type: "string" },
   },
 });
 
@@ -123,6 +124,9 @@ const sessionRuns = await inBatches(
 );
 const runs = sessionRuns.flat();
 report(runs);
+if (options.compare) {
+  compare(JSON.parse(await readFile(options.compare, "utf-8")) as Run[], runs);
+}
 const out =
   options.out ??
   `.eval/${new Date().toISOString().replaceAll(/[:.]/gu, "-")}.json`;
@@ -512,4 +516,52 @@ function skipMissing(error: NodeJS.ErrnoException): void {
   if (error.code !== "ENOENT") {
     throw error;
   }
+}
+
+/** Prints how each agent and mode moved against an earlier results file. */
+function compare(before: Run[], after: Run[]): void {
+  const metrics: [string, (group: Run[]) => number][] = [
+    [
+      "pass%",
+      (group) =>
+        (100 * group.filter((run) => run.passed).length) / group.length,
+    ],
+    ["calls/run", (group) => average(group.map((run) => run.calls))],
+    ["searches/run", (group) => average(group.map((run) => run.searches))],
+    ["skillReads/run", (group) => average(group.map((run) => run.skillReads))],
+    ["images/run", (group) => average(group.map((run) => run.images))],
+    [
+      "inputK/run",
+      (group) => average(group.map((run) => run.inputTokens)) / 1000,
+    ],
+    ["seconds/run", (group) => average(group.map((run) => run.seconds))],
+  ];
+  const groupOf = (run: Run) => `${run.agent}/${run.mode}`;
+  const old = Map.groupBy(before, groupOf);
+  console.log(`\nCompared with ${options.compare}`);
+  console.table(
+    [...Map.groupBy(after, groupOf)].flatMap(([name, group]) => {
+      const previous = old.get(name);
+      if (!previous) {
+        return [];
+      }
+      return [
+        {
+          name,
+          ...Object.fromEntries(
+            metrics.map(([metric, pick]) => [
+              metric,
+              `${pick(previous).toFixed(1)} -> ${pick(group).toFixed(1)}`,
+            ])
+          ),
+        },
+      ];
+    })
+  );
+}
+
+function average(values: number[]): number {
+  return (
+    values.reduce((total, value) => total + value, 0) / (values.length || 1)
+  );
 }
