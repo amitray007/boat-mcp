@@ -11,6 +11,7 @@ import {
   selectCapabilities,
 } from "../src/capabilities/index.ts";
 import { localCapabilities } from "../src/capabilities/local.ts";
+import { withSandboxNames } from "../src/capabilities/names.ts";
 import type { Capability, RunContext } from "../src/capabilities/types.ts";
 import { readCommand } from "../src/capabilities/web.ts";
 import { searchCapabilities } from "../src/modes/search.ts";
@@ -549,6 +550,25 @@ describe("sandbox names", () => {
       { sandboxId: "dup" }
     );
     expect(JSON.stringify(two.content)).toContain("bx_ef56gh78");
+  });
+
+  it("resolves names for push_folder too", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "boat-names-"));
+    await writeFile(path.join(root, "a.txt"), "a");
+    const push = withSandboxNames(localCapabilities(root)).find(
+      (item) => item.name === "push_folder"
+    );
+    const api = recordingApi({ sandboxes: listed(["bx_ab12cd34"]) });
+    await push?.run(context(api), {
+      sandboxId: "ci-runner",
+      localPath: ".",
+      remotePath: "/home/user/p",
+    });
+    expect(
+      api.calls
+        .filter((call) => call.id === "writeFile")
+        .map((call) => call.input.sandboxId)
+    ).toStrictEqual(["bx_ab12cd34"]);
   });
 
   it("drops the id pattern so names validate", () => {
