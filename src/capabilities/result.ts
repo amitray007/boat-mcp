@@ -117,3 +117,11 @@ function withoutField(value: unknown, field: string): unknown {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/** The id of the sandbox in a create or fork response. */
+export function sandboxIdOf(result: ApiResult): string | undefined {
+  if (!result.ok || result.body.kind !== "json") {
+    return undefined;
+  }
+  return (result.body.value as { sandbox?: { id?: string } }).sandbox?.id;
+}

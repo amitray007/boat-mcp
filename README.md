@@ -49,17 +49,17 @@ Set `BOAT_MCP_MODE`, or add `?mode=` to the hosted URL.
 
 | Mode | Tools the client sees | Best for |
 | --- | --- | --- |
-| `code` (default) | `search_tools` and `execute_code` | Most clients: reaches all 154 tools and does several steps in one call; scripts run in a QuickJS sandbox |
+| `code` (default) | `search_tools` and `execute_code` | Most clients: reaches all 155 tools and does several steps in one call; scripts run in a QuickJS sandbox |
 | `search` | `search_tools` and `call_tool` | Clients that should call one tool at a time |
 | `tools` | The selected toolsets, one tool each | Clients with room for many tools |
 
 ## Toolsets
 
-In `tools` mode, the defaults load 76 tools. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a comma list, or `all`.
+In `tools` mode, the defaults load 77 tools. Set `BOAT_MCP_TOOLSETS` (or `?toolsets=`) to a comma list, or `all`.
 
 | Toolset | Tools | Default |  |
 | --- | --: | :-: | --- |
-| `workflows` | 6 | yes | Run in a fresh sandbox, wait for long jobs, clean up, read a web page, live desktop view |
+| `workflows` | 7 | yes | Delegate a task to a coding agent, run in a fresh sandbox, wait for long jobs, clean up, read a web page, live desktop view |
 | `sandboxes` | 17 | yes |  |
 | `commands` | 7 | yes |  |
 | `files` | 13 | yes |  |
@@ -74,6 +74,8 @@ In `tools` mode, the defaults load 76 tools. Set `BOAT_MCP_TOOLSETS` (or `?tools
 | `webhooks` | 6 |  |  |
 | `telemetry` | 3 |  |  |
 | `api_keys` | 5 |  |  |
+
+In clients that show MCP Apps (Claude, ChatGPT, VS Code, Goose), `show_desktop` opens the live desktop in the chat, with buttons to pop it out, go full screen, share a screenshot with the model, or stop the sandbox.
 
 Sandboxes the server creates get the label `managed-by=boat-mcp`. Large machines and multi-sandbox creates need `confirm: true`, so the model has to ask you first. `BOAT_MCP_READ_ONLY=true` offers only read-only tools.
 

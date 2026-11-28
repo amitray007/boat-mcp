@@ -21,7 +21,9 @@ interface Reply {
 
 export async function startClient(
   entry: string,
-  env: Record<string, string>
+  env: Record<string, string>,
+  /** Client capabilities to send in initialize, such as the MCP Apps extension. */
+  capabilities: object = {}
 ): Promise<StdioClient> {
   const child = spawn(process.execPath, [entry], {
     env: { ...process.env, ...env },
@@ -56,7 +58,7 @@ export async function startClient(
 
   await request("initialize", {
     protocolVersion: "2025-11-25",
-    capabilities: {},
+    capabilities,
     clientInfo: { name: "boat-mcp-scripts", version: "0" },
   });
   child.stdin.write(

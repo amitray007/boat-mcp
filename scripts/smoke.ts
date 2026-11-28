@@ -2,11 +2,19 @@
 // lists. Makes no boat requests. Usage: node scripts/smoke.ts [path/to/cli.js]
 import { startClient } from "./lib/stdio-client.ts";
 
+const APPS_CLIENT = {
+  extensions: {
+    "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
+  },
+};
+
 const EXPECTED: Record<string, string[] | number> = {
   // The defaults plus push_folder, which stdio offers when started inside a project folder.
-  tools: 77,
+  tools: 78,
   search: ["search_tools", "call_tool"],
   code: ["search_tools", "execute_code"],
+  // A client that renders MCP Apps also gets the desktop view's app-only tool.
+  "code+apps": ["search_tools", "execute_code", "desktop_view_action"],
 };
 const entry = process.argv[2] ?? "dist/cli.js";
 
@@ -24,10 +32,12 @@ async function check(
   mode: string,
   expected: string[] | number
 ): Promise<string | undefined> {
-  const client = await startClient(entry, {
-    BOAT_API_KEY: "placeholder",
-    BOAT_MCP_MODE: mode,
-  });
+  const [serverMode, apps] = mode.split("+");
+  const client = await startClient(
+    entry,
+    { BOAT_API_KEY: "placeholder", BOAT_MCP_MODE: String(serverMode) },
+    apps ? APPS_CLIENT : {}
+  );
   const tools = await client.listTools();
   client.close();
   const names = tools.map((tool) => tool.name);

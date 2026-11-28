@@ -32,7 +32,7 @@ describe("tool catalog", () => {
   it("includes every API tool, the workflows, and the desktop tools", () => {
     const toolsets = allCapabilities().map((capability) => capability.toolset);
     expect(toolsets.filter((toolset) => toolset === "workflows")).toHaveLength(
-      6
+      7
     );
     expect(
       toolsets.filter((toolset) => toolset === "computer").length

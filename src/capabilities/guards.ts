@@ -11,6 +11,7 @@ const CREATORS = new Set([
   "create_sandbox",
   "fork_sandbox",
   "run_in_fresh_sandbox",
+  "delegate_task",
 ]);
 const COSTLY_TYPES = new Set(["large", "xlarge"]);
 const CONFIRM = {
@@ -110,8 +111,8 @@ function withManagedLabel(
   name: string,
   input: Record<string, unknown>
 ): Record<string, unknown> {
-  // run_in_fresh_sandbox labels its own sandbox.
-  if (name === "run_in_fresh_sandbox") {
+  // These label the sandbox they create themselves.
+  if (name === "run_in_fresh_sandbox" || name === "delegate_task") {
     return input;
   }
   const labels = (input.labels ?? {}) as Record<string, string>;

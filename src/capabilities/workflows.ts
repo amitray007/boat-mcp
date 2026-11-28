@@ -1,17 +1,20 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import type { CallToolResult } from "@modelcontextprotocol/server";
 
 import type { ApiResult, BoatApi } from "../boat-api.ts";
 import { operation } from "./api.ts";
+import { delegateTask } from "./delegate.ts";
 import { MANAGED_LABEL } from "./guards.ts";
-import { errorResult, jsonResult, toToolResult } from "./result.ts";
+import { MAX_WAIT_SECONDS, POLL_INTERVAL_MS, poll } from "./polling.ts";
+import {
+  errorResult,
+  jsonResult,
+  sandboxIdOf,
+  toToolResult,
+} from "./result.ts";
 import type { Capability, RunContext } from "./types.ts";
 import { readWebPage } from "./web.ts";
 
 export const DESKTOP_UI = "ui://boat-mcp/desktop.html";
-const POLL_INTERVAL_MS = 3000;
-const MAX_WAIT_SECONDS = 300;
 const DESKTOP_ATTEMPTS = 10;
 
 const sandboxId = { type: "string", description: "Sandbox id." };
@@ -30,6 +33,7 @@ export function workflowCapabilities(): Capability[] {
     cleanupSandboxes(),
     showDesktop(),
     readWebPage(),
+    delegateTask(),
   ];
 }
 
@@ -239,24 +243,6 @@ function pollUntil(
     }
     return describe(value);
   });
-}
-
-/**
- * Calls `step` every few seconds. A step returns a tool result to stop, or a progress message
- * to report before the next try.
- */
-async function poll(
-  context: RunContext,
-  step: (attempt: number) => Promise<CallToolResult | string>,
-  attempt = 1
-): Promise<CallToolResult> {
-  const outcome = await step(attempt);
-  if (typeof outcome !== "string") {
-    return outcome;
-  }
-  await context.progress(outcome, attempt);
-  await sleep(POLL_INTERVAL_MS, context.signal);
-  return poll(context, step, attempt + 1);
 }
 
 function cleanupSandboxes(): Capability {
@@ -470,20 +456,4 @@ function showDesktop(): Capability {
           : "The desktop is starting";
       }),
   };
-}
-
-function sandboxIdOf(result: ApiResult): string | undefined {
-  if (!result.ok || result.body.kind !== "json") {
-    return undefined;
-  }
-  return (result.body.value as { sandbox?: { id?: string } }).sandbox?.id;
-}
-
-/** Waits, or returns early when the request is cancelled. */
-async function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  try {
-    await delay(ms, undefined, { signal });
-  } catch {
-    // Cancelled: the caller checks the signal.
-  }
 }

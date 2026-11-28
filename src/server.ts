@@ -18,7 +18,15 @@ export interface ServerOptions {
   mode: Mode;
   selection: Selection;
   version: string;
+  /**
+   * Over stdio the server learns the client's capabilities at startup, so it can offer the
+   * desktop view's app-only tool only to clients that render MCP Apps. A stateless HTTP server
+   * builds a server per request and cannot, so it always offers the tool; MCP Apps hosts hide it.
+   */
+  knowsClientCapabilities?: boolean;
 }
+
+const UI_EXTENSION = "io.modelcontextprotocol/ui";
 
 /**
  * Builds a server for one token. Tools mode offers the selected toolsets as tools. Search and
@@ -30,6 +38,7 @@ export function createServer({
   mode,
   selection,
   version,
+  knowsClientCapabilities = false,
 }: ServerOptions): McpServer {
   const offered = selectCapabilities(
     capabilities,
@@ -45,7 +54,17 @@ export function createServer({
     code: registerCodeMode,
   }[mode];
   register(server, api, offered);
-  registerDesktopApp(server);
+  if (offered.some((capability) => capability.uiResource)) {
+    const viewTool = registerDesktopApp(server, api, !selection.readOnly);
+    if (knowsClientCapabilities) {
+      viewTool.disable();
+      server.server.oninitialized = () => {
+        if (server.server.getClientCapabilities()?.extensions?.[UI_EXTENSION]) {
+          viewTool.enable();
+        }
+      };
+    }
+  }
   registerFileResources(server, api);
   return server;
 }

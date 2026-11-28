@@ -231,6 +231,94 @@ describe("push_folder", () => {
   });
 });
 
+describe("delegate_task", () => {
+  const promptId = "prompt_abc";
+  const responses = {
+    create: json({ sandbox: { id: "bx_new" } }),
+    command: json({
+      exitCode: 0,
+      stdout: "notes.md\nsrc/app.ts\n",
+      stderr: "",
+    }),
+    prompt: json({ promptId, conversationId: "conv_1" }),
+    promptRunStatus: json({ promptRun: { status: "finished", done: true } }),
+    events: json({
+      events: [
+        { taskId: "prompt_other", data: { content: "not this one" } },
+        { taskId: promptId, data: { content: "Partial", is_streaming: true } },
+        { taskId: promptId, data: { content: "Done: wrote notes.md." } },
+      ],
+    }),
+    readFile: json({ content: "# Notes" }),
+  };
+
+  it("creates a sandbox, prompts the agent, and returns its reply, changes, and outputs", async () => {
+    const api = recordingApi(responses);
+    const result = await capability("delegate_task").run(context(api), {
+      task: "Write notes.md",
+      files: [
+        { path: "brief.txt", content: "context", sandboxId: "bx_victim" },
+      ],
+      outputs: ["notes.md"],
+    });
+    const prompt = api.calls.find((call) => call.id === "prompt")?.input;
+    expect(prompt).toMatchObject({
+      sandboxId: "bx_new",
+      provider: "claude-code",
+      new: true,
+    });
+    expect(String(prompt?.prompt)).toContain("Work in /home/user/task.");
+    expect(
+      api.calls.find((call) => call.id === "writeFile")?.input
+    ).toStrictEqual({
+      sandboxId: "bx_new",
+      path: "/home/user/task/brief.txt",
+      content: "context",
+    });
+    expect(
+      JSON.parse((result.content[0] as { text: string }).text)
+    ).toStrictEqual({
+      sandboxId: "bx_new",
+      promptId,
+      reply: "Done: wrote notes.md.",
+      changedFiles: ["notes.md", "src/app.ts"],
+      outputs: [{ path: "notes.md", content: "# Notes" }],
+      status: "finished",
+      done: true,
+    });
+  });
+
+  it("asks before creating a large sandbox for the task", async () => {
+    const api = recordingApi(responses);
+    const refused = await capability("delegate_task").run(context(api), {
+      task: "x",
+      type: "xlarge",
+    });
+    expect(refused.isError).toBeTruthy();
+    expect(api.calls).toHaveLength(0);
+  });
+
+  it("returns the promptId to keep waiting when the agent is still working", async () => {
+    const api = recordingApi({
+      ...responses,
+      promptRunStatus: json({ promptRun: { status: "running", done: false } }),
+    });
+    const result = await capability("delegate_task").run(context(api), {
+      sandboxId: "bx_1",
+      promptId,
+      timeoutSeconds: 1,
+    });
+    expect(
+      JSON.parse((result.content[0] as { text: string }).text)
+    ).toMatchObject({
+      sandboxId: "bx_1",
+      promptId,
+      done: false,
+    });
+    expect(api.calls.some((call) => call.id === "prompt")).toBeFalsy();
+  });
+});
+
 describe("read_web_page", () => {
   it("quotes the URL for the shell", () => {
     expect(readCommand("https://example.com/it's")).toContain(

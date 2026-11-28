@@ -56,5 +56,6 @@ async function serveStdio(): Promise<void> {
     mode: config.mode,
     selection: config.selection,
     version,
+    knowsClientCapabilities: true,
   }).connect(new StdioServerTransport());
 }
