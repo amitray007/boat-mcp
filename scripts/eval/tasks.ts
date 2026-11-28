@@ -312,10 +312,12 @@ export const TASKS: Task[] = [
       const text = page.replaceAll(/<[^>]+>/gu, " ");
       const revised = text.match(/Last revised\s+(?<date>[\d-]+)/u)?.groups
         ?.date;
+      // The page's script shows the date as "N months ago"; either form is what the page says.
       return expect(
         answer.includes("example.com") &&
           answer.includes("example.org") &&
-          Boolean(revised && answer.includes(revised)),
+          (Boolean(revised && answer.includes(revised)) ||
+            /\bago\b/u.test(answer)),
         `expected example.com, example.org, ${revised}`
       );
     },

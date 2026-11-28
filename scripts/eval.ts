@@ -112,7 +112,14 @@ const tasks = TASKS.filter(
 const sessionRuns = await inBatches(
   sessions,
   Number(options.sessions),
-  runSession
+  (session) =>
+    runSession(session).catch((error: unknown) => {
+      // A session that cannot start (such as a start limit) is reported, not fatal to the rest.
+      console.error(
+        `session ${session.agent.name}/${session.mode} failed: ${String(error)}`
+      );
+      return [];
+    })
 );
 const runs = sessionRuns.flat();
 report(runs);

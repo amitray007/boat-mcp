@@ -1,6 +1,6 @@
 ---
 name: desktop-control
-description: Control desktop apps on a boat sandbox with screenshots, clicks, keys, and windows - also how coordinates, focus, and recordings work. Read before the first desktop_* call that is not plain web browsing.
+description: Control native desktop apps on a boat sandbox (terminal, file manager, any non-web window) with screenshots, clicks, keys, and windows. For anything inside Chrome, read web-browsing instead.
 ---
 
 # Desktop control

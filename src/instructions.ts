@@ -15,7 +15,7 @@ const MODE_NOTES: Readonly<Record<Mode, string>> = {
   tools: "",
   search:
     "The tools are behind search_boat_tools and call_boat_tool. The skills name the tools and their main arguments; search for anything else.",
-  code: "The tools are behind search_boat_tools and run_boat_code. Write one script that calls them as `await tools.<name>(args)`, and read the scripts skill first. The skills name the tools and their main arguments; search for anything else.",
+  code: "The tools are behind search_boat_tools and run_boat_code. Write one script that calls them as `await tools.<name>(args)`; the scripts skill has patterns for loops, waits, and long jobs. The skills name the tools and their main arguments; search for anything else.",
 };
 
 const COMMON_LABEL: Readonly<Record<Mode, string>> = {

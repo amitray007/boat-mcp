@@ -1,6 +1,6 @@
 ---
 name: web-browsing
-description: Read web pages and use websites from a boat sandbox - reading, searching, filling forms, logging in, and drawing in web apps. Read before opening any URL.
+description: Read web pages and use websites in Chrome on a boat sandbox, including on its desktop - reading, searching, forms, logins, the address bar, and drawing in web apps. Read before opening any URL.
 ---
 
 # Web browsing

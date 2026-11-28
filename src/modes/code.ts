@@ -24,7 +24,7 @@ const LIMITS: ScriptLimits = {
 const MAX_IMAGES = 10;
 const MAX_STATE_CHARS = 256 * 1024;
 
-const EXECUTE_DESCRIPTION = `Run JavaScript that calls boat tools, to do several steps in one go. Find tools and their input schemas with search_boat_tools first.
+const EXECUTE_DESCRIPTION = `Run JavaScript that calls boat tools, to do several steps in one go. The skills (read_boat_skill) list the tools for each kind of task with their inputs; search_boat_tools finds any other tool.
 
 The code is the body of an async function. Call a tool with \`await tools.<name>(args)\`; it returns the tool's JSON result and throws if the tool fails. Use console.log for notes, \`await sleep(ms)\` to wait (up to 60 seconds at a time), and \`return\` a final value. \`state\` is an object whose JSON contents carry over to the next run_boat_code call in this connection, such as a sandboxId or page refs. Images from tools come back as { image: n } and are attached to the result. Limits: ${LIMITS.timeoutMs / 1000} seconds, ${LIMITS.cpuMs / 1000} seconds of script CPU time, ${LIMITS.maxCalls} tool calls, ${MAX_IMAGES} images, no network or file access except through tools.
 
