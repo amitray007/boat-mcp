@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/amitray007/boat-mcp/compare/v0.1.3...v0.1.4) (2026-11-28)
+
+
+### Features
+
+* name the mode tools after boat so agents do not mistake them for a general tool search ([#8](https://github.com/amitray007/boat-mcp/issues/8)) ([765c2bd](https://github.com/amitray007/boat-mcp/commit/765c2bda27cbc1ba7256e36eca402ec5e2d10e7a))
+
 ## [0.1.3](https://github.com/amitray007/boat-mcp/compare/v0.1.2...v0.1.3) (2026-11-28)
 
 
